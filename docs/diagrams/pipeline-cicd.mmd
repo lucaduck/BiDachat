@@ -1,0 +1,40 @@
+---
+title: Integración y despliegue continuo
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    fontFamily: "Arial, sans-serif"
+    primaryTextColor: "#163247"
+    lineColor: "#526a7e"
+  flowchart:
+    curve: linear
+---
+flowchart LR
+    dev([Desarrollador]) --> pr[Pull request<br/>a develop o production]
+    pr --> ci[GitHub Actions<br/>ci.yml]
+
+    ci --> backend[Backend<br/>migraciones · Ruff · pytest]
+    ci --> frontend[Frontend y widget<br/>Prettier · ESLint · Vitest · build]
+    ci --> browser[Navegador<br/>Playwright · Chromium]
+    backend --> ok{¿CI correcta?}
+    frontend --> ok
+    browser --> ok
+
+    ok -- No --> fix[Corregir y actualizar el PR]
+    fix --> pr
+    ok -- Sí --> merge[Merge en develop]
+    merge --> release[PR develop → production<br/>aprobación y merge]
+    release --> publish[publish-production.yml<br/>valida revisión y Compose]
+    publish --> images[(GitHub Container Registry<br/>imágenes backend y frontend)]
+    images --> enabled{¿DEPLOY_ENABLED?}
+    enabled -- No --> done([Imágenes publicadas])
+    enabled -- Sí --> deploy[VPS por SSH<br/>migraciones · servicios · health check]
+    deploy --> prod([BIDACHAT en producción])
+
+    classDef step fill:#e7f6fa,stroke:#0aa8c6,color:#163247,stroke-width:1.5px;
+    classDef decision fill:#fff6e5,stroke:#865414,color:#163247,stroke-width:1.5px;
+    classDef final fill:#0aa8c6,stroke:#087a99,color:#062a36,stroke-width:2px;
+    class pr,ci,backend,frontend,browser,fix,merge,release,publish,images,deploy step;
+    class ok,enabled decision;
+    class dev,done,prod final;

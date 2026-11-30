@@ -32,7 +32,7 @@ prueba del widget en `/widget-example.html`. Compose arranca PostgreSQL, FastAPI
 Next.js y Nginx; este envía la API directamente a `backend:8000` dentro de la red Docker.
 El backend crea el primer administrador y registra los modelos configurados al arrancar.
 `OLLAMA_MODEL` registra el modelo descargado en el servicio Docker `ollama`.
-Sigue [la guía de Ollama](../docs/local-ollama.md) antes del primer arranque.
+Sigue [la guía de Ollama](../docs/ai-providers.md) antes del primer arranque.
 
 Tras iniciar sesión, crea un chatbot, copia el script que aparece en su fila y
 pégalo en tu dashboard. El botón **Probar** abre `/preview?chatbot_id=UUID`

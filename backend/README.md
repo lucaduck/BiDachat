@@ -66,7 +66,7 @@ solicitando `store: false`. Los errores públicos siguen siendo genéricos.
 
 Los embeddings se configuran independientemente del modelo de respuestas.
 El perfil local usa `EMBEDDING_PROVIDER=ollama` y `embeddinggemma:300m`, sin clave
-Gemini. Véase [Ollama en Docker](../docs/local-ollama.md).
+Gemini. Véase [Ollama en Docker](../docs/ai-providers.md).
 Referencia: [Responses e imágenes](https://developers.openai.com/api/docs/guides/images-vision).
 
 ### Proveedor OpenRouter
@@ -91,7 +91,7 @@ enrutan por LiteLLM: `gemini`, `openai`, `openrouter` y `vertex`. Cada uno exige
 un catálogo explícito mediante su variable `*_MODEL` o `*_MODELS`; LiteLLM usa
 un alias por proveedor, por lo que un mismo identificador de modelo no puede
 redirigirse accidentalmente a otro proveedor. Ollama y los embeddings no pasan
-por el gateway. Consulta la [guía operativa](../docs/external-ai-gateway.md)
+por el gateway. Consulta la [guía operativa](../docs/ai-providers.md)
 antes de activar un proveedor.
 
 ## Persistencia
@@ -114,7 +114,7 @@ terminado el procesamiento. Los originales se mantienen en volumen privado.
 
 `app/services/query_service.py` crea el registro al admitir una consulta y conserva el modelo configurado en ese instante. Después marca éxito, fallo con duración observada o interrupción sin duración. `app/services/metrics_service.py` agrupa esos registros por chatbot; `GET /api/v1/chatbots/{chatbot_id}/metrics` exige sesión administrativa y acepta opcionalmente un periodo UTC semiabierto mediante `started_at` y `ended_at`, que deben enviarse juntos. El resumen separa estados y reporta la media de respuestas exitosas junto con su número de muestras; si no hay muestras devuelve `null`, no `0`.
 
-`app/services/satisfaction_service.py` registra una oferta voluntaria y una respuesta por conversación vigente y completada, conservando el aislamiento por chatbot, origen e identidad firmada. Los POST públicos `survey-offers` y `survey-responses` no exponen lecturas. `app/services/satisfaction_metrics_service.py` entrega agregados por fecha UTC de oferta y comentarios paginados solo al panel autenticado. La migración `007_conversation_feedback` mantiene puntuaciones tras limpiar la memoria; la limpieza periódica borra únicamente el texto del comentario a los 90 días. Contrato y denominadores: [guía de satisfacción](../docs/conversation-satisfaction.md).
+`app/services/satisfaction_service.py` registra una oferta voluntaria y una respuesta por conversación vigente y completada, conservando el aislamiento por chatbot, origen e identidad firmada. Los POST públicos `survey-offers` y `survey-responses` no exponen lecturas. `app/services/satisfaction_metrics_service.py` entrega agregados por fecha UTC de oferta y comentarios paginados solo al panel autenticado. El esquema conserva las puntuaciones tras limpiar la memoria; la limpieza periódica borra únicamente el texto del comentario a los 90 días. Contrato y denominadores: [guía de satisfacción](../docs/conversations.md#encuesta-de-satisfacción).
 
 `app/services/chatbot_deletion_service.py` bloquea el chatbot, obtiene las claves privadas de sus documentos y elimina la fila en la transacción. Las cascadas eliminan documentos, fragmentos y consultas. Solo tras el `commit` el endpoint elimina los originales del volumen; un rollback conserva los archivos. Las admisiones de carga y consulta toman un bloqueo compatible, por lo que no pueden crear trabajo durante el borrado. Una limpieza física fallida queda registrada internamente y nunca expone el archivo mediante la API.
 

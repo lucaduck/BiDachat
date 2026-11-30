@@ -1,0 +1,35 @@
+---
+title: C4-1 · Contexto del sistema BIDACHAT
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    fontFamily: "Arial, sans-serif"
+    primaryTextColor: "#163247"
+    lineColor: "#526a7e"
+  flowchart:
+    curve: linear
+    nodeSpacing: 60
+    rankSpacing: 80
+---
+flowchart LR
+    researcher(["<b>Investigador autorizado</b><br/><small>Configura chatbots, fuentes,<br/>integración y métricas</small>"])
+    visitor(["<b>Visitante del dashboard</b><br/><small>Consulta información analítica</small>"])
+    bidata["<b>Dashboard BI-DATA</b><br/><small>Sistema externo<br/>Aloja el widget conversacional</small>"]
+    bidachat["<b>BIDACHAT</b><br/><small>Sistema de interés<br/>Administra asistentes, recupera conocimiento,<br/>genera respuestas y registra métricas</small>"]
+    ai["<b>Proveedores de IA</b><br/><small>Sistema externo<br/>Ollama local o API configurada</small>"]
+
+    researcher -->|Administra mediante HTTPS| bidachat
+    visitor -->|Consulta dashboards| bidata
+    bidata -->|Integra el widget y envía consultas| bidachat
+    bidachat -.->|Inferencia, visión o embeddings<br/>según configuración| ai
+
+    classDef person fill:#e7f6fa,stroke:#0aa8c6,color:#163247,stroke-width:2px;
+    classDef system fill:#0aa8c6,stroke:#087a99,color:#062a36,stroke-width:2px;
+    classDef external fill:#edf3f7,stroke:#526a7e,color:#163247,stroke-width:1.5px;
+    classDef optional fill:#fff6e5,stroke:#865414,color:#163247,stroke-width:1.5px;
+    class researcher,visitor person;
+    class bidachat system;
+    class bidata external;
+    class ai optional;
+

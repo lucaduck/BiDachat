@@ -1,0 +1,92 @@
+---
+title: C4-3 · Componentes del backend FastAPI
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    fontFamily: "Arial, sans-serif"
+    primaryTextColor: "#163247"
+    lineColor: "#526a7e"
+    clusterBkg: "#f8fbfd"
+    clusterBorder: "#0aa8c6"
+  flowchart:
+    curve: linear
+    nodeSpacing: 42
+    rankSpacing: 60
+---
+flowchart TB
+    clients["<b>Panel administrativo y widget</b><br/><small>Clientes REST</small>"]
+
+    subgraph backend["API y servicios · FastAPI"]
+        direction TB
+        routes["<b>Rutas y esquemas API</b><br/><small>FastAPI · Pydantic<br/>Validación · JWT · límite de consultas</small>"]
+
+        subgraph services["Servicios de aplicación"]
+            direction LR
+            auth["<b>Autenticación y cuentas</b><br/><small>JWT · refresh rotativo<br/>cuentas administrativas · bloqueo</small>"]
+            chatbots["<b>Gestión de chatbots</b><br/><small>Configuración · modelos<br/>apariencia · asociaciones</small>"]
+            documents["<b>Documentos</b><br/><small>Validación · extracción<br/>procesamiento</small>"]
+            conversation["<b>Orquestación conversacional</b><br/><small>Identidad del widget · pregunta<br/>imagen · contexto · respuesta</small>"]
+            metrics["<b>Métricas y satisfacción</b><br/><small>Tiempos · estados<br/>evaluaciones · agregados</small>"]
+        end
+
+        subgraph domain["Servicios especializados"]
+            direction LR
+            rag["<b>Conocimiento RAG</b><br/><small>Fragmentación · embeddings<br/>recuperación aislada</small>"]
+            memory["<b>Memoria conversacional</b><br/><small>Turnos recientes<br/>aislamiento y expiración</small>"]
+            llm["<b>Adaptadores de IA</b><br/><small>Proveedores · visión<br/>embeddings · errores</small>"]
+            persistence["<b>Persistencia</b><br/><small>SQLAlchemy · Psycopg<br/>modelos y transacciones</small>"]
+            cleanup["<b>Limpieza y retención</b><br/><small>Memoria vencida<br/>comentarios expirados</small>"]
+        end
+
+        routes --> auth
+        routes --> chatbots
+        routes --> documents
+        routes --> conversation
+        routes --> metrics
+
+        auth --> persistence
+        chatbots --> persistence
+        documents --> persistence
+        documents --> rag
+        conversation --> memory
+        conversation --> rag
+        conversation --> llm
+        conversation --> metrics
+        metrics --> persistence
+        rag --> persistence
+        rag --> llm
+        memory --> persistence
+        cleanup --> persistence
+    end
+
+    database[("<b>PostgreSQL + pgvector</b><br/><small>Persistencia relacional y vectorial</small>")]
+    files[("<b>Volumen documental privado</b><br/><small>Archivos originales</small>")]
+    ollama["<b>Ollama</b><br/><small>Inferencia y embeddings locales</small>"]
+    gateway["<b>LiteLLM</b><br/><small>Gateway privado opcional</small>"]
+    externalAi["<b>API externas de IA</b><br/><small>Gemini · Vertex AI · OpenAI · OpenRouter</small>"]
+
+    clients -->|REST · JSON · multipart| routes
+    persistence -->|SQL| database
+    documents -->|Sistema de archivos| files
+    llm -->|HTTP local| ollama
+    llm -.->|HTTP opcional| gateway
+    llm -.->|HTTPS directo<br/>según configuración| externalAi
+    gateway -.->|HTTPS| externalAi
+
+    classDef client fill:#edf3f7,stroke:#526a7e,color:#163247,stroke-width:1.5px;
+    classDef entry fill:#e7f6fa,stroke:#0aa8c6,color:#163247,stroke-width:2px;
+    classDef service fill:#d9edf5,stroke:#3d86a4,color:#163247,stroke-width:1.5px;
+    classDef core fill:#0aa8c6,stroke:#087a99,color:#062a36,stroke-width:2px;
+    classDef specialized fill:#e9f7f1,stroke:#087356,color:#163247,stroke-width:1.5px;
+    classDef store fill:#edf3f7,stroke:#526a7e,color:#163247,stroke-width:1.5px;
+    classDef optional fill:#fff6e5,stroke:#865414,color:#163247,stroke-width:1.5px,stroke-dasharray:5 4;
+    class clients client;
+    class routes entry;
+    class auth,chatbots,documents,metrics service;
+    class conversation core;
+    class rag,memory,llm,cleanup specialized;
+    class persistence,database,files store;
+    class ollama specialized;
+    class gateway,externalAi optional;
+

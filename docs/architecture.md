@@ -1,72 +1,43 @@
-# Arquitectura de BIDACHAT
+# Arquitectura
 
-Esta explicación representa la implementación del repositorio. El [SRS](../SRS.md) define el comportamiento requerido; el [Compose de producción](../docker-compose.production.yml) y las [rutas FastAPI](../backend/app/api/router.py) describen la configuración ejecutable. Conforme a la [decisión documental](documentation-decision.md#convención-para-diagramas), los gráficos usan niveles del [modelo C4](https://c4model.com/) y sintaxis Mermaid. En C4, “contenedor” significa aplicación o almacén en ejecución y no exige un contenedor Docker.
+BIDACHAT es una aplicación web cliente-servidor con arquitectura orientada a servicios, desplegada con Docker Compose. Los diagramas siguen el modelo C4: contexto, contenedores y componentes. Una línea continua indica comunicación principal; una discontinua, una integración opcional según la configuración.
 
-## Contexto del sistema
+Cada diagrama tiene su fuente editable `.mmd` en [`diagrams/`](diagrams/). Para regenerarlos, consulta [diagrams/README.md](diagrams/README.md).
 
-```mermaid
-flowchart LR
-    researcher[Investigador autorizado] -->|Administra asistentes| bidachat[BIDACHAT]
-    visitor[Visitante del dashboard] -->|Pregunta desde el widget| bidata[Dashboard BI-DATA]
-    bidata -->|Integra el widget y consulta la API| bidachat
-    bidachat -->|Solo cuando se configura un proveedor externo| ai[API externa de IA]
-```
+## 1. Contexto
 
-BIDACHAT administra chatbots y fuentes, procesa consultas y registra métricas. El dashboard BI-DATA aloja el widget, pero la base de datos, el backend y los archivos originales permanecen en infraestructura controlada por el proyecto. No hay servicios externos para base de datos o backend; las API de IA configuradas son la integración externa de ejecución permitida por RNF-15.
+![Contexto del sistema](diagrams/c4-context.png)
 
-## Aplicaciones y almacenes en ejecución
+El **investigador** configura chatbots desde el panel. El **visitante** usa un dashboard BI-DATA que incluye el widget. BIDACHAT recupera conocimiento, genera respuestas con un proveedor de IA y registra métricas.
 
-```mermaid
-flowchart LR
-    admin[Panel en navegador] -->|HTTPS| public[Proxy TLS del host]
-    dashboard[Dashboard externo con widget JS] -->|HTTPS| public
-    public --> nginx[Nginx de BIDACHAT]
-    nginx -->|Páginas y script| next[Next.js]
-    nginx -->|REST /api/v1| api[FastAPI]
-    api --> postgres[(PostgreSQL + pgvector)]
-    api --> files[(Volumen documental privado)]
-    api --> ollama[Ollama local]
-    api -->|Proveedores externos configurados| litellm[LiteLLM privado]
-    litellm --> external[Gemini / OpenAI / OpenRouter / Vertex AI]
-```
+## 2. Contenedores
 
-El panel y el widget son clientes de la API REST. Nginx ofrece panel, script y API bajo un origen; en producción solo publica un puerto en `127.0.0.1` para el proxy TLS del host. FastAPI concentra autenticación, gestión, procesamiento documental, recuperación, proveedores y métricas. Next.js y el widget no consultan PostgreSQL ni proveedores de IA directamente. LiteLLM se inicia con el perfil opcional `ai-gateway`, no publica un puerto al host y centraliza los proveedores externos configurados. Si se habilita Vertex, solo LiteLLM monta su credencial de servicio de Google en lectura mediante `docker-compose.vertex.yml`.
+![Contenedores](diagrams/c4-containers.png)
 
-## Componentes lógicos de FastAPI
+- **Nginx** reparte el tráfico entre el panel (Next.js) y la API (FastAPI).
+- **El panel y el widget** solo hablan con la API REST `/api/v1`. Nunca acceden a la base de datos ni a los proveedores de IA.
+- **FastAPI** usa PostgreSQL + pgvector, un volumen privado para los archivos originales, Ollama (local) y, de forma opcional, LiteLLM como gateway hacia las APIs externas.
+- **Sesión del panel:** el JWT se guarda solo en memoria y se renueva con una cookie `HttpOnly`. Detalles en [authentication.md](authentication.md).
 
-```mermaid
-flowchart LR
-    routes[Rutas y esquemas API] --> auth[Autenticación]
-    routes --> chatbots[Gestión de chatbots]
-    routes --> documents[Documentos]
-    routes --> queries[Consultas]
-    routes --> metrics[Métricas]
+## 3. Componentes del backend
 
-    documents --> rag[Procesamiento y recuperación RAG]
-    queries --> memory[Memoria conversacional]
-    queries --> rag
-    queries --> llm[Adaptadores LLM]
+![Componentes del backend](diagrams/c4-backend-components.png)
 
-    auth --> persistence[Modelos y sesiones SQLAlchemy]
-    chatbots --> persistence
-    documents --> persistence
-    queries --> persistence
-    metrics --> persistence
-    memory --> persistence
-    rag --> persistence
+Las rutas validan la entrada y delegan en los servicios. La **orquestación conversacional** reúne la pregunta, la imagen opcional, el contexto de la página, la memoria y los fragmentos recuperados. El servicio **RAG** indexa las fuentes y limita la búsqueda al chatbot actual. Los **adaptadores de IA** aíslan a cada proveedor.
 
-    llm --> ollama[Ollama y embeddings locales]
-    llm --> embedding[Embeddings Gemini]
-    llm --> gateway[Gateway privado]
-    gateway --> litellm[LiteLLM]
-    litellm --> external[Gemini / OpenAI / OpenRouter / Vertex]
-```
+## 4. Procesamiento de documentos
 
-Las rutas permanecen delgadas y delegan reglas a `app/services/`. La recuperación
-RAG usa documentos asociados al chatbot; la memoria conserva solamente mensajes
-textuales recientes de una conversación válida. Los adaptadores de `app/llm/`
-encapsulan cada proveedor y evitan que las credenciales lleguen a los clientes.
+![Procesamiento RAG](diagrams/rag-document-processing.png)
 
-La lógica del backend vive en `app/services/`; `app/api/` expone rutas, `app/models/` representa persistencia, `app/schemas/` valida el contrato y `app/llm/` aísla proveedores. Es una arquitectura cliente-servidor con servicios lógicos dentro de un backend FastAPI. El despliegue no separa esos servicios como microservicios.
+## Dónde está cada parte en el código
 
-El widget envía cada consulta mediante HTTP a la API; no existe conexión WebSocket permanente. El backend recupera fragmentos asociados al chatbot, combina la pregunta con el contexto permitido y registra el resultado y el tiempo. Para datos y límites específicos, consultar [diseño de base de datos](database-design.md), [memoria y contexto](conversation-memory.md), [Vertex mediante LiteLLM](vertex-ai.md), [rutas](api-routes.md) y [guía del proxy](deployment/reverse-proxy.md).
+| Parte              | Código                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| Servicios Docker   | [`docker-compose.yml`](../docker-compose.yml)                                                       |
+| Enrutamiento Nginx | [`docker/nginx/default.conf`](../docker/nginx/default.conf)                                         |
+| Rutas de la API    | [`backend/app/api/`](../backend/app/api/)                                                           |
+| Lógica de negocio  | [`backend/app/services/`](../backend/app/services/)                                                 |
+| Proveedores de IA  | [`backend/app/llm/`](../backend/app/llm/)                                                           |
+| Datos              | [`backend/app/models/`](../backend/app/models/) y [`database/migrations/`](../database/migrations/) |
+| Panel              | [`frontend/`](../frontend/)                                                                         |
+| Widget             | [`widget/`](../widget/)                                                                             |

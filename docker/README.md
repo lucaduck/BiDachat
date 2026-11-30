@@ -32,4 +32,4 @@ El script `deploy-production.sh` valida el valor y aplica el archivo adicional
 solo para el perfil GPU. Antes de iniciar el backend, descarga los modelos de
 respuesta y embeddings que falten en el volumen de Ollama. Instalación local y
 verificación:
-[guía local](../docs/local-ollama.md).
+[guía local](../docs/ai-providers.md).
