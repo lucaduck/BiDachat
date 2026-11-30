@@ -256,6 +256,8 @@ El snippet del widget se deriva del identificador y de las URLs de despliegue: n
 
 Los campos de modelo y dimensión deben ser ambos nulos o ambos no nulos. En `pending` son nulos; en `processing` ya están definidos. En `ready`, ambos y `processed_at` son obligatorios; `error_code` es nulo. En `failed`, `error_code` es obligatorio y `processed_at` es nulo; en otros estados el error es nulo. El esquema exige la dimensión D y el servicio deberá validar el modelo del perfil global.
 
+Al eliminar un chatbot, cada documento cuyo origen es ese chatbot y que sigue asociado a otros chatbots pasa a tener como origen el chatbot asociado más antiguo (`created_at`, luego `id`), antes de que actúe el `ON DELETE CASCADE`. Solo se eliminan, junto con sus archivos privados, los documentos que no conservan otra asociación. Así el borrado de un chatbot no retira fuentes que otros chatbots siguen usando.
+
 Los originales se conservan en un volumen privado para poder reprocesarlos, sin introducir un servicio de almacenamiento adicional. La BD guarda referencias y metadatos, no binarios ni base64. El endpoint valida PDF, DOCX, TXT y CSV hasta 20 MiB, e imágenes PNG, JPEG y WebP hasta 4 MiB.
 
 ### 4.6 `document_chunks` — unidad de recuperación RAG
@@ -363,7 +365,8 @@ SELECT c.id, c.content, c.page_number,
        c.embedding <=> CAST(:query_embedding AS vector) AS distance
 FROM document_chunks AS c
 JOIN documents AS d ON d.id = c.document_id
-WHERE d.chatbot_id = :chatbot_id
+JOIN chatbot_documents AS cd ON cd.document_id = d.id
+WHERE cd.chatbot_id = :chatbot_id
   AND d.status = 'ready'
   AND d.embedding_model = :embedding_model
   AND d.embedding_dimensions = :embedding_dimensions
