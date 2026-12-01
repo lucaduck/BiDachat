@@ -229,6 +229,33 @@ test("invalid and deleted routes recover without opening creation, 404 recovers"
   await page.getByRole("link").first().click();
   await expect(page).toHaveURL(/\/$/);
 });
+test("chatbot search filters by name ignoring case and accents", async ({ page }) => {
+  await page.goto("/chatbots");
+  const search = page.getByRole("searchbox", { name: "Buscar chatbot por nombre" });
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await search.fill("OPERATÍVO");
+  await expect(page.getByText("1 de 2", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Asistente operativo" }),
+  ).toBeVisible();
+  await expect(page.locator(".chatbot-row")).toHaveCount(1);
+  await expect(page.locator(".chatbot-create-card")).toHaveCount(0);
+  await search.fill("asistente");
+  await expect(page.locator(".chatbot-row")).toHaveCount(2);
+  await search.fill("ventas");
+  await expect(
+    page.getByRole("heading", { name: "Ningún chatbot coincide" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Limpiar búsqueda" }).last().click();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(page.locator(".chatbot-row")).toHaveCount(2);
+  await search.fill("operativo");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+});
 test("create, personalize, save and reopen", async ({ page }) => {
   await page.goto("/chatbots");
   await page.getByRole("button", { name: "Crear chatbot", exact: true }).click();
