@@ -18,7 +18,12 @@ BEGIN
             'chatbots',
             'documents',
             'document_chunks',
-            'queries'
+            'queries',
+            'login_attempts',
+            'chatbot_documents',
+            'conversations',
+            'conversation_messages',
+            'conversation_feedback'
         ]
     ) AS expected_table
     WHERE to_regclass('public.' || expected_table) IS NULL;
@@ -30,6 +35,10 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') THEN
         RAISE EXCEPTION 'The vector extension is not installed';
     END IF;
+
+    IF NOT EXISTS (SELECT FROM schema_migrations WHERE migration = '001_bidachat_schema') THEN
+        RAISE EXCEPTION 'The consolidated schema version was not recorded';
+    END IF;
 END
 $$;
 
@@ -40,10 +49,11 @@ VALUES (
     'test-hash'
 );
 
-INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)
+INSERT INTO auth_sessions (id, user_id, family_id, refresh_token_hash, expires_at)
 VALUES (
     '60000000-0000-0000-0000-000000000001',
     '00000000-0000-0000-0000-000000000001',
+    '60000000-0000-0000-0000-000000000010',
     'test-token-hash',
     now() + interval '1 hour'
 );
@@ -159,10 +169,11 @@ VALUES (
 DO $$
 BEGIN
     BEGIN
-        INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)
+        INSERT INTO auth_sessions (id, user_id, family_id, refresh_token_hash, expires_at)
         VALUES (
             '60000000-0000-0000-0000-000000000002',
             '00000000-0000-0000-0000-000000000001',
+            '60000000-0000-0000-0000-000000000010',
             'invalid-session',
             now() - interval '1 hour'
         );

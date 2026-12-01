@@ -54,7 +54,7 @@ Tras una respuesta, «Finalizar conversación» ofrece una encuesta voluntaria. 
 | [`frontend/`](frontend/)                     | Panel Next.js, componentes, cliente API y pruebas de interfaz. |
 | [`backend/`](backend/)                       | FastAPI, lógica, RAG, proveedores y pruebas.                   |
 | [`widget/`](widget/)                         | Script embebible y página de ejemplo.                          |
-| [`database/`](database/)                     | Migraciones SQL y comprobaciones de esquema.                   |
+| [`database/`](database/)                     | Migración SQL única y comprobaciones de esquema.               |
 | [`docker/`](docker/) y `docker-compose*.yml` | Imágenes, Nginx y despliegue.                                  |
 | [`docs/`](docs/README.md)                    | Guías, referencias, arquitectura y evidencia de pruebas.       |
 | [`openspec/`](openspec/)                     | Propuestas y tareas de cambios.                                |
@@ -70,4 +70,4 @@ El [mapa detallado](docs/project-structure.md) explica qué contiene cada carpet
 - [Despliegue con GitHub Actions](docs/deployment/github-actions.md) y [proxy inverso](docs/deployment/reverse-proxy.md).
 - [Proveedores de IA](docs/ai-providers.md) y [conversaciones del widget](docs/conversations.md).
 
-El código y las migraciones muestran la implementación; `SRS.md` mantiene los requisitos. Las [evidencias de prueba](docs/qa/README.md) registran resultados de versiones y entornos concretos. No se presentan como garantía de un despliegue posterior.
+El código y la [migración única](database/migrations/001_bidachat_schema.sql) muestran la implementación; `SRS.md` mantiene los requisitos. Las [evidencias de prueba](docs/qa/README.md) registran resultados de versiones y entornos concretos. No se presentan como garantía de un despliegue posterior.

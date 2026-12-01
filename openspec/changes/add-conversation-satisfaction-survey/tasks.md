@@ -1,5 +1,7 @@
 ## 1. Requisitos y decisión de datos
 
+> Desde el 30 de noviembre de 2026, la instalación y actualización usan únicamente [001_bidachat_schema.sql](../../../database/migrations/001_bidachat_schema.sql). Las numeraciones anteriores en esta evidencia identifican las ejecuciones realizadas en sus fechas originales.
+
 - [x] 1.1 Revisar SRS, widget, API de consultas, memoria, limpieza, métricas y esquema PostgreSQL; registrar propuesta, especificación y diseño en este cambio.
 - [x] 1.2 Incorporar a SRS un RF de encuesta, otro de consulta de satisfacción y criterios CA para oferta, omisión, envío único, seguridad, métricas y eliminación; confirmar allí la retención de comentario propuesta de 90 días.
 - [x] 1.3 Actualizar docs/database-design.md con cardinalidad 1:0..1 por conversación, independencia de la limpieza de memoria, restricciones, índices y política de eliminación; contrastar el diseño con las migraciones vigentes.
