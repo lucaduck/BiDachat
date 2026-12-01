@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.origins import normalize_origin
+
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_EMBEDDING_DIMENSIONS = 768
 DEFAULT_EMBEDDING_MODEL = "gemini-embedding-2"
@@ -84,31 +86,10 @@ class Settings(BaseSettings):
     def validate_widget_origins(cls, value: str) -> str:
         origins = []
         for entry in value.split(","):
-            origin = entry.strip()
-            if not origin:
+            if not entry.strip():
                 continue
             try:
-                parsed = urlsplit(origin)
-                port = parsed.port
-                hostname = parsed.hostname
-                valid = (
-                    parsed.scheme in {"http", "https"}
-                    and hostname
-                    and parsed.username is None
-                    and parsed.password is None
-                    and parsed.path in {"", "/"}
-                    and "?" not in origin
-                    and "#" not in origin
-                    and not any(c.isspace() or c in "\\\\*%" for c in origin)
-                    and origin.isascii()
-                    and port != 0
-                )
-                if not valid:
-                    raise ValueError
-                host = f"[{hostname}]" if ":" in hostname else hostname
-                default_port = 443 if parsed.scheme == "https" else 80
-                suffix = f":{port}" if port and port != default_port else ""
-                normalized = f"{parsed.scheme}://{host}{suffix}"
+                normalized = normalize_origin(entry)
             except ValueError as exc:
                 raise ValueError(
                     "WIDGET_ALLOWED_ORIGINS requires explicit HTTP(S) origins"

@@ -38,6 +38,7 @@ def test_all_migration_tables_have_models():
         "login_attempts",
         "queries",
         "users",
+        "widget_origins",
     }
 
 

@@ -9,11 +9,13 @@ import { SkeletonState } from "@/components/ui/skeleton";
 import { listLlmModels } from "@/services/chatbot-service";
 import { getSystemSettings, type SystemSettings } from "@/services/settings-service";
 import { getWidgetSettings, integrationScript } from "@/services/widget-settings";
-import type { Chatbot, LlmModel } from "@/types/api";
+import type { AccountRole, Chatbot, LlmModel } from "@/types/api";
+import { WidgetOrigins } from "./widget-origins";
 
 type Props = {
   token: string;
   chatbots: Chatbot[];
+  role: AccountRole | null;
   onApiError: (error: unknown) => void;
   onManageChatbots: () => void;
 };
@@ -21,6 +23,7 @@ type Props = {
 export function SettingsPanel({
   token,
   chatbots,
+  role,
   onApiError,
   onManageChatbots,
 }: Readonly<Props>) {
@@ -246,25 +249,12 @@ export function SettingsPanel({
         ) : (
           <p>Crea un chatbot desde «Chatbots» para obtener su código de integración.</p>
         )}
-        <div className="settings-origins-heading">
-          <div>
-            <h3>Orígenes externos autorizados</h3>
-            <p>Sitios desde los que se permite usar el widget.</p>
-          </div>
-          <span>{configuration.widget_allowed_origins.length} autorizados</span>
-        </div>
-        {configuration.widget_allowed_origins.length ? (
-          <ul className="settings-origins">
-            {configuration.widget_allowed_origins.map((origin) => (
-              <li key={origin}>{origin}</li>
-            ))}
-          </ul>
-        ) : (
-          <p>
-            No hay orígenes autorizados. Configura los sitios permitidos y el origen de
-            este panel para habilitar el widget y su vista previa.
-          </p>
-        )}
+        <WidgetOrigins
+          token={token}
+          role={role}
+          fixedOrigins={configuration.widget_allowed_origins}
+          onApiError={onApiError}
+        />
       </section>
 
       <section className="settings-section" aria-labelledby="settings-knowledge">

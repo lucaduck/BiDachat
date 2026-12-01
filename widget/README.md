@@ -19,21 +19,27 @@ sin imagen conserva el comportamiento normal del campo. La captura requiere
 un contexto seguro (HTTPS o localhost) y soporte de `getDisplayMedia`.
 El frontend
 Docker publica el script en `/bidachat-widget.js` y una prueba en
-`/widget-example.html`. En una página externa, agrega su origen a
-`WIDGET_ALLOWED_ORIGINS` y usa la URL pública HTTPS del frontend en `src`.
+`/widget-example.html`. En una página externa, autoriza su origen en el panel
+(**Configuración → Orígenes externos autorizados → Agregar origen**) y usa la URL
+pública HTTPS del frontend en `src`.
 El script no contiene claves ni accede a la base de datos o al proveedor LLM.
 
-La lista debe incluir también el origen del panel para usar la vista previa.
-Una lista vacía bloquea todas las consultas públicas. El backend exige un único
+La lista autorizada suma dos fuentes (RF-50, RS-10):
+
+- **Fijos:** `WIDGET_ALLOWED_ORIGINS` en el `.env` del backend. Debe incluir el
+  origen del panel para usar la vista previa. El panel los muestra, pero no los
+  puede quitar; cambiarlos exige recrear el backend con
+  `docker compose up -d --force-recreate --no-deps backend`.
+- **Gestionados:** los que un administrador agrega o quita en el panel. Se aplican
+  al instante, sin reiniciar ni recompilar, y se guardan en `widget_origins`.
+
+Sin ningún origen autorizado se bloquean todas las consultas públicas. El backend exige un único
 encabezado `Origin` con coincidencia exacta; rechaza su ausencia, `null`, rutas,
 subdominios no registrados y valores múltiples antes de consultar datos o IA.
-Las entradas de configuración se normalizan (dominio, puerto predeterminado y
-barra final), pero no se admiten comodines. En producción use los orígenes HTTPS
-reales; no copie los valores localhost del ejemplo de desarrollo.
-
-Después de cambiar el `.env`, recree el backend con
-`docker compose up -d --force-recreate --no-deps backend` (o el Compose de producción).
-CORS y la validación usan la misma configuración. Los clientes de API fuera del
+Los orígenes se normalizan (dominio, puerto predeterminado y barra final), pero
+no se admiten comodines ni rutas. En producción el panel solo acepta orígenes
+HTTPS, salvo `localhost`; no copies los valores localhost del ejemplo de desarrollo.
+CORS y la validación usan la misma lista. Los clientes de API fuera del
 navegador también deben enviar un origen permitido, pero pueden falsificarlo:
 esta lista no reemplaza autenticación, identidad firmada ni límites de consumo.
 

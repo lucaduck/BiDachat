@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
@@ -12,6 +12,7 @@ from app.core.config import Settings, get_settings
 from app.database.session import Database
 from app.llm.provider import LlmProvider
 from app.services.conversation_cleanup_service import run_conversation_cleanup
+from app.services.widget_origin_service import WidgetOriginCache
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,17 @@ async def _warm_up_embeddings(settings: Settings) -> None:
         logger.warning("Embedding model warm-up failed", exc_info=True)
 
 
+class WidgetCORSMiddleware(CORSMiddleware):
+    """CORS whose allowed origins can change at runtime (RF-50)."""
+
+    def __init__(self, app, *, origin_allowed: Callable[[str], bool], **kwargs) -> None:
+        super().__init__(app, allow_origins=(), **kwargs)
+        self._origin_allowed = origin_allowed
+
+    def is_allowed_origin(self, origin: str) -> bool:
+        return self._origin_allowed(origin)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings if settings is not None else get_settings()
     docs_enabled = settings.app_env != "production"
@@ -33,6 +45,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.database_url is not None or settings.app_env == "production":
             settings.get_jwt_secret_key()
         database = getattr(application.state, "database", None)
+        widget_origins = application.state.widget_origins
+        widget_origins.database = database
+        await widget_origins.ensure_fresh()
         cleanup_task = (
             asyncio.create_task(run_conversation_cleanup(database, settings))
             if database is not None and settings.app_env != "test"
@@ -64,20 +79,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.state.settings = settings
-    allowed_origins = [
-        origin.strip()
-        for origin in settings.widget_allowed_origins.split(",")
-        if origin.strip()
-    ]
-    if allowed_origins:
-        application.add_middleware(
-            CORSMiddleware,
-            allow_origins=allowed_origins,
-            allow_methods=["POST", "OPTIONS"],
-            allow_headers=["Content-Type"],
-        )
     if settings.database_url is not None:
         application.state.database = Database.from_settings(settings)
+    # Fixed origins plus the ones managed from the panel (RF-50, RS-10).
+    widget_origins = WidgetOriginCache(
+        settings, getattr(application.state, "database", None)
+    )
+    application.state.widget_origins = widget_origins
+    application.add_middleware(
+        WidgetCORSMiddleware,
+        origin_allowed=widget_origins.allows,
+        allow_methods=["POST", "OPTIONS"],
+        allow_headers=["Content-Type"],
+    )
     application.include_router(router, prefix="/api/v1")
 
     @application.exception_handler(Exception)

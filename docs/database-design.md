@@ -8,7 +8,7 @@ Fuente editable del diagrama: [`diagrams/database-erd.mmd`](diagrams/database-er
 
 ## Tablas
 
-Son 12 tablas de dominio, más `schema_migrations`, que registra la versión aplicada.
+Son 13 tablas de dominio, más `schema_migrations`, que registra la versión aplicada.
 
 | Grupo         | Tabla                   | Qué guarda                                                                                             |
 | ------------- | ----------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -24,6 +24,7 @@ Son 12 tablas de dominio, más `schema_migrations`, que registra la versión apl
 |               | `conversations`         | Memoria temporal del widget por chatbot, origen e identidad                                            |
 |               | `conversation_messages` | Turnos recordados (pregunta y respuesta)                                                               |
 |               | `conversation_feedback` | Encuesta de satisfacción de cada conversación                                                          |
+|               | `widget_origins`        | Orígenes externos autorizados para el widget, gestionados desde el panel                               |
 
 ## Reglas principales
 

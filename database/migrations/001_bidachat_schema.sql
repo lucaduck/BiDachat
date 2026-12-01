@@ -551,6 +551,22 @@ BEGIN
 END
 $$;
 
+-- Widget origins managed from the panel (RF-50). WIDGET_ALLOWED_ORIGINS stays
+-- as the fixed list; these rows are added to it at runtime.
+CREATE TABLE IF NOT EXISTS widget_origins (
+    id uuid PRIMARY KEY,
+    origin text NOT NULL,
+    note text,
+    created_by uuid REFERENCES users (id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT widget_origins_origin_unique UNIQUE (origin),
+    CONSTRAINT widget_origins_origin_check
+        CHECK (origin ~ '^https?://[^/?#*[:space:]]+$' AND length(origin) <= 2048),
+    CONSTRAINT widget_origins_note_check
+        CHECK (note IS NULL OR length(btrim(note)) BETWEEN 1 AND 120)
+);
+CREATE INDEX IF NOT EXISTS widget_origins_created_by_idx ON widget_origins (created_by);
+
 INSERT INTO schema_migrations (migration) VALUES ('001_bidachat_schema')
 ON CONFLICT (migration) DO NOTHING;
 \endif

@@ -32,10 +32,11 @@ _requests = SlidingWindowRateLimiter(limit=10, window_seconds=60)
 UNAVAILABLE = "El asistente no está disponible en este momento."
 
 
-def require_widget_origin(request: Request) -> str:
+async def require_widget_origin(request: Request) -> str:
     origins = request.headers.getlist("origin")
-    allowed = request.app.state.settings.widget_allowed_origins.split(",")
-    if len(origins) != 1 or not origins[0] or origins[0] not in allowed:
+    allowed = request.app.state.widget_origins
+    await allowed.ensure_fresh()
+    if len(origins) != 1 or not origins[0] or not allowed.allows(origins[0]):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Este origen no está autorizado para consultar el chatbot.",

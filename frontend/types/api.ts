@@ -19,6 +19,13 @@ export type Account = {
   created_at: string;
   updated_at: string;
 };
+export type WidgetOrigin = {
+  id: string;
+  origin: string;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+};
 export type AccountCreate = {
   full_name: string;
   email: string;

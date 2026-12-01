@@ -55,8 +55,8 @@ Si un documento quedó en `Error de procesamiento` antes de configurar el provee
 reinicia el backend y usa **Reintentar procesamiento** en la lista de documentos;
 el archivo fallido no participa en RAG hasta quedar `Listo`.
 
-Para un dashboard en otro origen, añade su origen exacto a
-`WIDGET_ALLOWED_ORIGINS` (separado por comas) y reconstruye el backend. En
+Para un dashboard en otro origen, un administrador lo autoriza en
+**Configuración → Orígenes externos autorizados**, con efecto inmediato. En
 despliegue público sirve frontend, script y API mediante HTTPS.
 
 ## Referencia de Stitch

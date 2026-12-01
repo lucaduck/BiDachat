@@ -37,7 +37,7 @@ El integrador indica qué zona del dashboard puede leer el widget con `data-cont
 
 Por defecto el visitante es anónimo. Si el dashboard ya tiene usuarios autenticados, puede firmar una identidad seudónima:
 
-1. Define `WIDGET_IDENTITY_MASTER_KEY` en el `.env` del backend y autoriza el sitio en `WIDGET_ALLOWED_ORIGINS`.
+1. Define `WIDGET_IDENTITY_MASTER_KEY` en el `.env` del backend y autoriza el sitio en **Configuración → Orígenes externos autorizados** (o en `WIDGET_ALLOWED_ORIGINS`).
 2. Genera una clave para ese chatbot y sitio, y guárdala solo en el servidor del dashboard:
 
    ```bash

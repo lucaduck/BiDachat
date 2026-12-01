@@ -23,7 +23,8 @@ BEGIN
             'chatbot_documents',
             'conversations',
             'conversation_messages',
-            'conversation_feedback'
+            'conversation_feedback',
+            'widget_origins'
         ]
     ) AS expected_table
     WHERE to_regclass('public.' || expected_table) IS NULL;

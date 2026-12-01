@@ -22,7 +22,7 @@ El catálogo completo está en [Rutas de la API](../docs/api-routes.md), y la se
 - **Administrativas:** exigen `Authorization: Bearer <JWT>`. El JWT dura `JWT_ACCESS_TTL_MINUTES` y se renueva con la cookie `HttpOnly` de `/auth/refresh`. Las de `/users` exigen además el perfil de administrador (`require_administrator`); un técnico recibe 403.
 - **Consulta pública** `POST /api/v1/chatbots/{chatbot_id}/queries`:
   - Recibe `question`, opcionalmente `image_base64` + `image_mime_type`, `page_context`, `conversation_id` e `identity_token`.
-  - Exige un `Origin` incluido en `WIDGET_ALLOWED_ORIGINS` y admite 10 solicitudes por minuto por cliente.
+  - Exige un `Origin` autorizado (los fijos de `WIDGET_ALLOWED_ORIGINS` más los gestionados en `/widget-origins`) y admite 10 solicitudes por minuto por cliente.
   - Devuelve JSON o, con `Accept: text/event-stream`, eventos SSE (RF-46). En ambos casos incluye las `sources` citadas (RF-47).
 - **Métricas** `GET /api/v1/chatbots/{chatbot_id}/metrics` acepta estos filtros:
 

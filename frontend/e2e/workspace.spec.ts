@@ -377,6 +377,38 @@ test("administrators create and edit accounts from the Cuentas module", async ({
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+test("administrators add and remove widget origins from Configuración", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  await expect(page.getByText("http://127.0.0.1:4173")).toBeVisible();
+  await expect(page.getByText("1 autorizado", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Agregar origen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Agregar origen" });
+  await expect(dialog.getByLabel("Origen del sitio")).toBeFocused();
+  await dialog
+    .getByLabel("Origen del sitio")
+    .fill("https://dashboard.example.org/ventas");
+  await dialog.getByRole("button", { name: "Autorizar origen" }).click();
+  await expect(
+    dialog.getByText("sin rutas ni comodines", { exact: false }),
+  ).toBeVisible();
+  await dialog.getByLabel("Origen del sitio").fill("https://Dashboard.example.org");
+  await dialog.getByLabel("Nota (opcional)").fill("Ventas MIPYMES");
+  await dialog.getByRole("button", { name: "Autorizar origen" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText("https://dashboard.example.org ya puede usar el widget."),
+  ).toBeVisible();
+  await expect(page.getByText("Ventas MIPYMES")).toBeVisible();
+  await expect(page.getByText("2 autorizados", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Quitar https://dashboard.example.org" })
+    .click();
+  await page.getByRole("button", { name: "Quitar origen" }).click();
+  await expect(page.getByText("Ventas MIPYMES")).toHaveCount(0);
+  await expect(page.getByText("1 autorizado", { exact: true })).toBeVisible();
+});
 test("technician uses the panel without the accounts module", async ({ page }) => {
   await prepare(page, { role: "technician" });
   await page.goto("/settings");
@@ -384,6 +416,10 @@ test("technician uses the panel without the accounts module", async ({ page }) =
     page.getByRole("heading", { name: "Proveedores y modelos de lenguaje" }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Cuentas" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Agregar origen" })).toHaveCount(0);
+  await expect(
+    page.getByText("Solo un administrador puede cambiar esta lista."),
+  ).toBeVisible();
   await page.goto("/accounts");
   await expect(
     page.getByRole("heading", { name: "Sección solo para administradores" }),

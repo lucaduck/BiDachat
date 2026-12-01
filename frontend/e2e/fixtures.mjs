@@ -121,6 +121,7 @@ export async function prepare(
     bots: empty ? [] : structuredClone(bots),
     sources: new Map(ids.map((id) => [id, [{ ...source, chatbot_id: id }]])),
     queries: 0,
+    origins: [],
     users: [
       {
         id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -210,6 +211,21 @@ export async function prepare(
       delete changes.password;
       Object.assign(user, changes);
       body = user;
+    } else if (path === "/widget-origins") {
+      if (method === "POST") {
+        const payload = req.postDataJSON();
+        body = {
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          origin: payload.origin.trim().replace(/\/$/, "").toLowerCase(),
+          note: payload.note,
+          created_by: state.users[0].id,
+          created_at: "2026-12-02T12:00:00Z",
+        };
+        state.origins.push(body);
+      } else body = state.origins;
+    } else if (path.startsWith("/widget-origins/") && method === "DELETE") {
+      state.origins = state.origins.filter((item) => !path.endsWith(item.id));
+      return route.fulfill({ status: 204 });
     } else if (path === "/documents") body = [source];
     else if (path === "/chatbots") {
       if (method === "POST") {

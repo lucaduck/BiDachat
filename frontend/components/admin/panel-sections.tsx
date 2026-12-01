@@ -87,6 +87,7 @@ export function SettingsSection() {
   return (
     <SettingsPanel
       {...common}
+      role={panel.role}
       onManageChatbots={() => panel.navigate({ view: "Chatbots" })}
     />
   );

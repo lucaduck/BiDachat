@@ -137,6 +137,7 @@ Esta normalización deberá reflejarse posteriormente en la fuente de Notion si 
 | **RF-45** | Cerrar sesión, desactivar una cuenta, reemplazar su contraseña o cambiar su perfil deberá revocar inmediatamente las sesiones correspondientes. |
 | **RF-48** | Cada cuenta deberá registrar el nombre de la persona, una fecha de registro (por defecto, el día de creación, editable) y una fecha de finalización opcional, posterior o igual a la de registro. Aprobado el 2026-12-01. |
 | **RF-49** | Una cuenta cuya fecha de finalización ya pasó no podrá iniciar sesión, renovar su sesión ni usar sesiones abiertas; conservará sus datos y un administrador podrá ampliar o quitar esa fecha. Aprobado el 2026-12-01. |
+| **RF-50** | Un administrador deberá poder consultar, agregar y quitar desde el panel los orígenes externos autorizados para usar el widget, con efecto inmediato y sin reiniciar ni reconstruir la aplicación. Los orígenes fijados en la configuración del servidor se mostrarán aparte y no se podrán quitar desde el panel. Aprobado el 2026-12-02. |
 
 ## 5.2 Gestión y configuración de chatbots
 
@@ -297,7 +298,7 @@ Aprobados por el usuario el 2026-11-30. Se miden con el procedimiento de la secc
 | **RS-07** | El sistema deberá mantener aislamiento entre chatbots, de modo que una consulta solo pueda recuperar documentos, configuraciones y contexto asociados al chatbot correspondiente. |
 | **RS-08** | Los endpoints públicos utilizados por los chatbots deberán incorporar mecanismos para limitar el uso abusivo o excesivo de solicitudes. |
 | **RS-09** | Los errores enviados al cliente no deberán revelar claves, credenciales, cadenas de conexión, trazas internas ni información sensible de la infraestructura. |
-| **RS-10** | Antes de procesar una consulta pública, la API deberá exigir un único origen incluido explícitamente en `WIDGET_ALLOWED_ORIGINS`, incluido el del panel para la vista previa. Orígenes ausentes, `null`, múltiples o no autorizados serán rechazados antes del acceso a datos y al proveedor. Esta restricción complementa CORS y no constituye autenticación del visitante. |
+| **RS-10** | Antes de procesar una consulta pública, la API deberá exigir un único origen incluido explícitamente en la lista de orígenes autorizados: los fijados en `WIDGET_ALLOWED_ORIGINS`, incluido el del panel para la vista previa, más los agregados desde el panel (RF-50). Un origen agregado debe ser un esquema y dominio exactos, sin comodines ni rutas, y usar HTTPS en producción salvo `localhost`. Orígenes ausentes, `null`, múltiples o no autorizados serán rechazados antes del acceso a datos y al proveedor. Esta restricción complementa CORS y no constituye autenticación del visitante. |
 | **RS-11** | Los JWT administrativos deberán validar firma, emisor, audiencia, tipo y expiración, además del estado vigente de la cuenta y su familia de sesión en PostgreSQL. |
 | **RS-12** | El JWT de acceso deberá mantenerse únicamente en memoria del frontend; ningún token de acceso o renovación podrá guardarse en `localStorage` ni `sessionStorage`. |
 | **RS-13** | Los refresh tokens deberán ser opacos, de alta entropía, almacenarse únicamente mediante su hash y viajar en una cookie `HttpOnly`, `SameSite=Strict` y `Secure` en producción. |
@@ -691,6 +692,7 @@ Además:
 5. **Alcance de la versión completa:** las funcionalidades adicionales aprobadas deberán documentarse en una revisión posterior de este SRS.
 6. **Perfil técnico:** aprobado el 2026-12-01. Las cuentas del panel tienen perfil administrador o técnico; solo el administrador gestiona cuentas (RF-40 a RF-42, RF-45, RS-15, UC-09). Las cuentas existentes pasan a administrador.
 7. **Datos y vigencia de las cuentas:** aprobado el 2026-12-01. Nombre, fecha de registro editable (hoy por defecto) y fecha de finalización opcional que bloquea el acceso al vencer (RF-48, RF-49, UI-09). La fecha de finalización es el último día de acceso, en UTC.
+8. **Orígenes del widget editables:** aprobado el 2026-12-02. Lista global (válida para todos los chatbots), gestionada solo por administradores; los orígenes de `WIDGET_ALLOWED_ORIGINS` siguen siendo fijos (RF-50, RS-10).
 
 ---
 
