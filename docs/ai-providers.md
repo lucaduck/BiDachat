@@ -47,6 +47,8 @@ OLLAMA_MODEL=qwen3:1.7b
 
 Si `VISION_MODEL` queda vacío se reutiliza `OLLAMA_MODEL`. Si ese modelo no entiende imágenes, la carga de imágenes falla con un error claro.
 
+**Velocidad de recuperación (RNF-17).** `OLLAMA_EMBEDDING_KEEP_ALIVE=-1` (valor por defecto) mantiene cargado el modelo de embeddings, y el backend lo precarga al arrancar. Medido en CPU: el embedding de una pregunta tarda unos 0,1 a 0,4 s con el modelo cargado, frente a 3 a 19 s si se carga en cada consulta (`0`). Mantenerlo cargado ocupa la memoria del modelo de forma permanente; acepta también una duración, como `30m`. El modelo conversacional de Ollama sigue liberándose después de cada respuesta.
+
 ## Opción 2: APIs externas mediante LiteLLM
 
 LiteLLM es un gateway privado dentro de Docker: no publica puertos, no guarda mensajes y solo acepta al backend (`LITELLM_MASTER_KEY`). No tiene reintentos ni respaldo automático.

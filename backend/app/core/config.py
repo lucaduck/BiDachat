@@ -71,6 +71,12 @@ class Settings(BaseSettings):
     vision_model: str = ""
     ollama_context_length: int = Field(default=2048, ge=512, le=32768)
     ollama_timeout_seconds: int = Field(default=600, ge=10, le=600)
+    # How long Ollama keeps the embedding model loaded after a request: "-1"
+    # keeps it loaded, "0" unloads it at once, "30m" waits 30 minutes. Loading
+    # it on every question costs several seconds of retrieval time (RNF-17).
+    ollama_embedding_keep_alive: str = Field(
+        default="-1", pattern=r"^(-1|0|[1-9][0-9]*[smh]?)$"
+    )
     widget_allowed_origins: str = ""
 
     @field_validator("widget_allowed_origins")
@@ -179,6 +185,12 @@ class Settings(BaseSettings):
         return _configured_models(listed) or (
             (default.strip(),) if default.strip() else ()
         )
+
+    @property
+    def ollama_embedding_keep_alive_value(self) -> int | str:
+        """Ollama expects a number for "-1"/"0" and a string for durations."""
+        value = self.ollama_embedding_keep_alive
+        return value if value[-1] in "smh" else int(value)
 
     def provider_uses_gateway(self, provider: str) -> bool:
         return provider in self.configured_external_ai_gateway_providers or (

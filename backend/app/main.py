@@ -10,9 +10,18 @@ from fastapi.responses import JSONResponse
 from app.api.router import router
 from app.core.config import Settings, get_settings
 from app.database.session import Database
+from app.llm.provider import LlmProvider
 from app.services.conversation_cleanup_service import run_conversation_cleanup
 
 logger = logging.getLogger(__name__)
+
+
+async def _warm_up_embeddings(settings: Settings) -> None:
+    try:
+        await LlmProvider(settings).warm_up_embeddings()
+    except Exception:
+        # The first question will load the model instead; never block startup.
+        logger.warning("Embedding model warm-up failed", exc_info=True)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -29,13 +38,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if database is not None and settings.app_env != "test"
             else None
         )
+        warm_up_task = (
+            asyncio.create_task(_warm_up_embeddings(settings))
+            if database is not None and settings.app_env != "test"
+            else None
+        )
         try:
             yield
         finally:
-            if cleanup_task is not None:
-                cleanup_task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await cleanup_task
+            for task in (cleanup_task, warm_up_task):
+                if task is not None:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
             if database is not None:
                 await database.dispose()
 

@@ -205,7 +205,7 @@ class LlmProvider:
                     "input": formatted_text,
                     "dimensions": self.settings.embedding_dimensions,
                     "truncate": False,
-                    "keep_alive": 0,
+                    "keep_alive": self.settings.ollama_embedding_keep_alive_value,
                 },
                 {},
             )
@@ -236,6 +236,14 @@ class LlmProvider:
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise ProviderError("Invalid embedding response") from exc
 
+    async def warm_up_embeddings(self) -> None:
+        """Load the local embedding model before the first question (RNF-17)."""
+        if (
+            self.settings.embedding_provider == "ollama"
+            and self.settings.ollama_embedding_keep_alive != "0"
+        ):
+            await self.embed("warm up", task_type="RETRIEVAL_QUERY")
+
     async def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if self.settings.embedding_provider != "ollama":
             return [
@@ -251,7 +259,7 @@ class LlmProvider:
                     "input": [f"title: none | text: {text}" for text in batch],
                     "dimensions": self.settings.embedding_dimensions,
                     "truncate": False,
-                    "keep_alive": 0,
+                    "keep_alive": self.settings.ollama_embedding_keep_alive_value,
                 },
                 {},
             )

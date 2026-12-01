@@ -42,7 +42,8 @@ def test_local_embeddings_without_gemini(monkeypatch):
         payload = json.loads(request.content)
         calls.append(payload)
         assert payload["dimensions"] == 768
-        assert payload["keep_alive"] == 0
+        # The embedding model stays loaded by default (RNF-17).
+        assert payload["keep_alive"] == -1
         assert payload["truncate"] is False
         return httpx.Response(200, json={"embeddings": [[0.1] * 768]})
 
