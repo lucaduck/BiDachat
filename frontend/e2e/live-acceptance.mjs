@@ -24,7 +24,7 @@ try {
       return;
     if (response.ok()) auth = (await response.json()).access_token;
   });
-  await page.goto("http://127.0.0.1:3000/?view=Chatbots&mode=create");
+  await page.goto("http://127.0.0.1:3000/chatbots/new");
   await page.getByLabel("Correo institucional").fill(credentials.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();

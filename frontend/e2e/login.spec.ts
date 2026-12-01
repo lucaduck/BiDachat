@@ -44,7 +44,7 @@ test("login theme persistence, credential errors and return destination", async 
   context,
 }) => {
   await prepare(page, { authenticated: false });
-  await page.goto("/?view=Chatbots");
+  await page.goto("/chatbots");
   await page.getByRole("button", { name: "Cambiar a modo oscuro" }).click();
   const restoredPage = await context.newPage();
   await restoredPage.goto("/");
@@ -82,7 +82,7 @@ test("login theme persistence, credential errors and return destination", async 
   await page.unroute("**/api/v1/auth/login");
   await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Mis chatbots" })).toBeVisible();
-  await expect(page).toHaveURL(/view=Chatbots/);
+  await expect(page).toHaveURL(/\/chatbots/);
 });
 
 test("restores the cookie session without storing credentials in web storage", async ({

@@ -52,7 +52,7 @@ test("satisfaction uses the same period and chatbot, with safe administrative co
       },
     }),
   );
-  await page.goto("/?view=M%C3%A9tricas");
+  await page.goto("/metrics");
   await expect(
     page.getByRole("heading", { name: "Satisfacción de visitantes" }),
   ).toBeVisible();
@@ -118,7 +118,7 @@ for (const kind of ["usage", "satisfaction"] as const) {
       }));
       return route.fulfill({ json: { ...data, series } });
     });
-    await page.goto("/?view=M%C3%A9tricas");
+    await page.goto("/metrics");
     const table = page.locator("details").filter({
       has: page.locator("summary", {
         hasText: usage ? "Ver tabla de datos" : "Ver datos por periodo",
@@ -171,7 +171,7 @@ for (const theme of ["light", "dark"] as const) {
     page,
   }) => {
     await prepare(page, { theme });
-    await page.goto("/?view=M%C3%A9tricas");
+    await page.goto("/metrics");
     await expect(page.locator(".metric-card").first().locator("dd")).toHaveText("12");
     await expect(
       page.getByRole("heading", { name: "Consultas por periodo" }),
@@ -234,7 +234,7 @@ test("calendar month plots every UTC day and keeps gaps in smoothed response tim
     }
     return route.fulfill({ json: data });
   });
-  await page.goto("/?view=M%C3%A9tricas&interval=month");
+  await page.goto("/metrics?interval=month");
   await page.getByLabel("Periodo", { exact: true }).selectOption("month");
   await page.getByLabel("Mes", { exact: true }).fill("2024-02");
   await page.getByRole("button", { name: "Aplicar filtros" }).click();
@@ -305,7 +305,7 @@ test("filters use API date boundaries and survive refresh without submitting inv
     }
     await route.fulfill({ json: data });
   });
-  await page.goto("/?view=M%C3%A9tricas");
+  await page.goto("/metrics");
   await page.getByLabel("Periodo", { exact: true }).selectOption("90");
   await expect.poll(() => requests.at(-1)?.searchParams.get("started_at")).toBeTruthy();
   await page.getByLabel("Estado", { exact: true }).selectOption("failed");
@@ -360,7 +360,7 @@ test("metrics failures recover and empty data never invents response times", asy
           },
         }),
   );
-  await page.goto("/?view=M%C3%A9tricas");
+  await page.goto("/metrics");
   await expect(page.locator(".alert-error")).toContainText("No se pudieron cargar");
   failed = false;
   await page.getByRole("button", { name: "Reintentar", exact: true }).click();

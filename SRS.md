@@ -714,6 +714,7 @@ usabilidad; no añaden otro sistema de analítica ni alteran la arquitectura:
 - UI-07: Enlaces, recursos y script generado se verifican mediante recorridos de navegador e integración externa independiente, incluyendo errores y permisos denegados.
 - UI-08 (aprobado el 10 de noviembre de 2026): La carga inicial de chatbots, resumen, métricas, documentos y configuración muestra skeletons acordes al contenido, con anuncio accesible, compatibilidad con ambos temas y movimiento reducido. Los estados vacíos y errores permanecen diferenciados de la carga.
 - UI-09 (aprobado el 1 de diciembre de 2026): «Cuentas» es un módulo propio de la navegación, visible solo para administradores. Lista nombre, correo, perfil, fechas de registro y finalización y estado; crea y edita cada cuenta en una ventana modal accesible por teclado.
+- UI-10 (aprobado el 2 de diciembre de 2026): Cada sección principal del panel tiene una ruta propia en inglés: `/` (Resumen), `/chatbots`, `/chatbots/new`, `/chatbots/{chatbot_id}`, `/documents`, `/metrics`, `/settings` y `/accounts`. Los parámetros de consulta se reservan para estado interno de la sección (paso del editor, chatbot y filtros). Cada ruta acepta solo los parámetros que define; cualquier otro, como el antiguo `?view=`, se rechaza sin redirigir. El aviso de cambios sin guardar se mantiene al cambiar de ruta y con el botón Atrás.
 
 La especificación detallada, escenarios y matriz L01–L18 se conservan en
 `openspec/changes/professionalize-frontend-experience/`.

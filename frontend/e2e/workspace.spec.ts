@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 // @ts-expect-error JavaScript fixture shared with the baseline capture.
-import { prepare, ids, bots } from "./fixtures.mjs";
-const edit = (id = ids[0], step = 0) => `/?view=Chatbots&edit=${id}&step=${step}`;
+import { prepare, ids, bots, viewPaths } from "./fixtures.mjs";
+const edit = (id = ids[0], step = 0) => `/chatbots/${id}?step=${step}`;
 test.beforeEach(async ({ page }) => {
   await prepare(page);
 });
@@ -153,7 +153,7 @@ test("navigation, history, deep link, refresh, editor close and preview return",
   page,
   context,
 }) => {
-  await page.goto("/?view=Chatbots");
+  await page.goto("/chatbots");
   await page.getByRole("link", { name: "Editar", exact: true }).first().click();
   await expect(page).toHaveURL(new RegExp(ids[0]));
   await page.getByRole("button", { name: "Siguiente paso" }).click();
@@ -172,7 +172,7 @@ test("navigation, history, deep link, refresh, editor close and preview return",
   await page.goForward();
   await expect(page.getByLabel("Nombre del chatbot")).toHaveValue(bots[1].name);
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
-  await expect(page).toHaveURL(/\?view=Chatbots$/);
+  await expect(page).toHaveURL(/\/chatbots$/);
   await page.reload();
   await expect(page.getByRole("link", { name: "Editar", exact: true })).toHaveCount(2);
   await page.goto(edit(ids[0], 4));
@@ -204,12 +204,18 @@ test("draft is preserved after cancelling exit, then discarded on confirmed exit
 test("invalid and deleted routes recover without opening creation, 404 recovers", async ({
   page,
 }) => {
-  await page.goto("/?view=Incorrecta");
+  await page.goto("/chatbots/no-es-un-id");
   await expect(
     page.getByText("La dirección contiene parámetros", { exact: false }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Volver a una vista válida" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/chatbots$/);
+  // Routes are fixed: the former ?view= address is rejected, never redirected.
+  await page.goto("/?view=Chatbots");
+  await expect(page).toHaveURL(/\/\?view=Chatbots$/);
+  await expect(
+    page.getByText("La dirección contiene parámetros", { exact: false }),
+  ).toBeVisible();
   await page.goto(edit("99999999-9999-4999-8999-999999999999"));
   await expect(
     page.getByRole("heading", { name: "Este chatbot no está disponible" }),
@@ -224,7 +230,7 @@ test("invalid and deleted routes recover without opening creation, 404 recovers"
   await expect(page).toHaveURL(/\/$/);
 });
 test("create, personalize, save and reopen", async ({ page }) => {
-  await page.goto("/?view=Chatbots");
+  await page.goto("/chatbots");
   await page.getByRole("button", { name: "Crear chatbot", exact: true }).click();
   await page.getByLabel("Nombre del chatbot").fill("Asistente QA");
   await page.getByRole("button", { name: "Siguiente paso" }).click();
@@ -235,7 +241,7 @@ test("create, personalize, save and reopen", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Base de conocimiento" }),
   ).toBeVisible();
-  await expect(page).toHaveURL(/edit=55555555/);
+  await expect(page).toHaveURL(/\/chatbots\/55555555/);
   await page.getByRole("button", { name: "Siguiente paso" }).click();
   await expect(page.getByLabel("Script de integración")).toHaveValue(/Hola desde QA/);
   await page.getByRole("button", { name: "Finalizar" }).click();
@@ -296,12 +302,12 @@ test("shared source can be removed and associated without changing the other bot
 test("documents and metrics filters keep their URL and avoid stale data", async ({
   page,
 }) => {
-  await page.goto("/?view=Documentos");
+  await page.goto("/documents");
   await page.getByLabel("Chatbot", { exact: true }).selectOption(ids[1]);
   await expect(page).toHaveURL(new RegExp(`chatbot_id=${ids[1]}`));
   await page.reload();
   await expect(page.getByLabel("Chatbot", { exact: true })).toHaveValue(ids[1]);
-  await page.goto("/?view=M%C3%A9tricas");
+  await page.goto("/metrics");
   await page.getByLabel("Periodo", { exact: true }).selectOption("7");
   await page.getByLabel("Chatbot", { exact: true }).selectOption(ids[1]);
   await page.reload();
@@ -315,7 +321,7 @@ test("clipboard denial has manual copy fallback", async ({ page }) => {
       value: { writeText: () => Promise.reject(new Error("Denied")) },
     }),
   );
-  await page.goto("/?view=Configuraci%C3%B3n");
+  await page.goto("/settings");
   await page.getByRole("button", { name: "Copiar código" }).click();
   await expect(page.locator(".alert-error")).toContainText("manualmente");
   await expect(page.getByLabel("Código de integración")).toHaveValue(/data-chatbot-id/);
@@ -373,12 +379,12 @@ test("administrators create and edit accounts from the Cuentas module", async ({
 });
 test("technician uses the panel without the accounts module", async ({ page }) => {
   await prepare(page, { role: "technician" });
-  await page.goto("/?view=Configuraci%C3%B3n");
+  await page.goto("/settings");
   await expect(
     page.getByRole("heading", { name: "Proveedores y modelos de lenguaje" }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Cuentas" })).toHaveCount(0);
-  await page.goto("/?view=Cuentas");
+  await page.goto("/accounts");
   await expect(
     page.getByRole("heading", { name: "Sección solo para administradores" }),
   ).toBeVisible();
@@ -478,16 +484,16 @@ test("administrative API failures show errors and recover on reload", async ({
   page,
 }) => {
   for (const [view, endpoint] of [
-    ["Resumen", "**/metrics*"],
-    ["Chatbots", "**/llm-models"],
-    ["Documentos", `**/chatbots/${ids[0]}/documents`],
-    ["Métricas", "**/metrics*"],
-    ["Configuración", "**/settings"],
+    ["Resumen", "**/api/v1/chatbots/*/metrics*"],
+    ["Chatbots", "**/api/v1/llm-models"],
+    ["Documentos", `**/api/v1/chatbots/${ids[0]}/documents`],
+    ["Métricas", "**/api/v1/chatbots/*/metrics*"],
+    ["Configuración", "**/api/v1/settings"],
   ]) {
     await page.route(endpoint, (route) =>
       route.fulfill({ status: 503, json: { detail: "Unavailable" } }),
     );
-    await page.goto(`/?view=${encodeURIComponent(view)}`);
+    await page.goto(viewPaths[view]);
     await expect(page.locator(".alert-error")).toBeVisible();
     await page.unroute(endpoint);
     await page.reload();
@@ -602,7 +608,7 @@ test("mobile integration target exposes the complete selected chatbot name", asy
 }) => {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto("/?view=Configuraci%C3%B3n");
+    await page.goto("/settings");
     await page.getByLabel("Chatbot para integrar").selectOption(ids[1]);
     await expect(page.locator(".settings-selected-chatbot strong")).toHaveText(
       bots[1].name,
@@ -627,11 +633,11 @@ for (const theme of ["light", "dark"])
       await page.setViewportSize({ width, height: 1000 });
       for (const [name, path] of [
         ["summary", "/"],
-        ["chatbots", "/?view=Chatbots"],
-        ["documents", "/?view=Documentos"],
-        ["metrics", "/?view=M%C3%A9tricas"],
-        ["settings", "/?view=Configuraci%C3%B3n"],
-        ["accounts", "/?view=Cuentas"],
+        ["chatbots", "/chatbots"],
+        ["documents", "/documents"],
+        ["metrics", "/metrics"],
+        ["settings", "/settings"],
+        ["accounts", "/accounts"],
         ["editor", edit(ids[0], 1)],
         ["knowledge", edit(ids[0], 3)],
         ["preview", `/preview?chatbot_id=${ids[0]}`],
@@ -663,16 +669,16 @@ for (const theme of ["light", "dark"])
   });
 
 test("empty states, zero measurements, request failure and retry", async ({ page }) => {
-  await page.route("**/chatbots", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/v1/chatbots", (r) => r.fulfill({ json: [] }));
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Aún no hay chatbots" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Documentos", exact: true }).click();
   await expect(page.getByRole("heading", { name: "No hay chatbots" })).toBeVisible();
-  await page.unroute("**/chatbots");
+  await page.unroute("**/api/v1/chatbots");
   let fails = true;
-  await page.route("**/metrics*", (r) =>
+  await page.route("**/api/v1/chatbots/*/metrics*", (r) =>
     fails
       ? r.fulfill({ status: 503, json: { detail: "Unavailable" } })
       : r.fulfill({
@@ -689,7 +695,7 @@ test("empty states, zero measurements, request failure and retry", async ({ page
           },
         }),
   );
-  await page.goto("/?view=M%C3%A9tricas");
+  await page.goto("/metrics");
   await expect(page.locator(".alert-error")).toContainText("No se pudieron cargar");
   fails = false;
   await page.getByRole("button", { name: "Reintentar", exact: true }).click();
@@ -705,7 +711,7 @@ test("failed save preserves inputs and deletion requires confirmation", async ({
   await page.getByLabel("Nombre del chatbot").fill("Nombre que debe conservarse");
   await page.getByRole("button", { name: "Siguiente paso" }).click();
   await page.getByRole("button", { name: "Siguiente paso" }).click();
-  await page.route(`**/chatbots/${ids[0]}`, (r) =>
+  await page.route(`**/api/v1/chatbots/${ids[0]}`, (r) =>
     r.fulfill({ status: 503, json: { detail: "Unavailable" } }),
   );
   await page.getByRole("button", { name: "Guardar y continuar" }).click();
@@ -717,7 +723,7 @@ test("failed save preserves inputs and deletion requires confirmation", async ({
   );
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
-  await page.unroute(`**/chatbots/${ids[0]}`);
+  await page.unroute(`**/api/v1/chatbots/${ids[0]}`);
   await page.getByRole("button", { name: "Eliminar", exact: true }).first().click();
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
   await expect(page.getByRole("link", { name: "Editar", exact: true })).toHaveCount(2);

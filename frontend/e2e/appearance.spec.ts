@@ -6,7 +6,7 @@ import { prepare, ids } from "./fixtures.mjs";
 // RF-28 / CA-UC03-06: choices reach the preview, persistence and embed code.
 test("appearance proposals update the widget and survive saving", async ({ page }) => {
   const state = await prepare(page);
-  await page.goto(`/?view=Chatbots&edit=${ids[0]}&step=1`);
+  await page.goto(`/chatbots/${ids[0]}?step=1`);
   const preview = page.frameLocator("iframe[title='Vista visual del chatbot']");
   const host = preview.locator("bidachat-widget");
   for (const [label, color] of [
@@ -60,10 +60,10 @@ test("appearance proposals update the widget and survive saving", async ({ page 
     primary_color: "#104957",
     icon: "headset",
   });
-  await page.goto(`/?view=Chatbots&edit=${ids[0]}&step=1`);
+  await page.goto(`/chatbots/${ids[0]}?step=1`);
   await expect(page.getByRole("radio", { name: "Soporte", exact: true })).toBeChecked();
   await expect(page.locator("#widget-color")).toHaveValue("#104957");
-  await page.goto(`/?view=Chatbots&edit=${ids[0]}&step=4`);
+  await page.goto(`/chatbots/${ids[0]}?step=4`);
   await expect(page.getByLabel("Script de integración")).toHaveValue(
     /data-icon="headset"/,
   );
@@ -81,7 +81,7 @@ for (const theme of ["light", "dark"] as const) {
     page,
   }) => {
     await prepare(page, { theme });
-    await page.goto(`/?view=Chatbots&edit=${ids[0]}&step=1`);
+    await page.goto(`/chatbots/${ids[0]}?step=1`);
     await page.getByRole("radio", { name: "Azul", exact: true }).check();
     await page.getByRole("radio", { name: "Conocimiento", exact: true }).check();
     for (const width of [1440, 1089, 390, 320]) {

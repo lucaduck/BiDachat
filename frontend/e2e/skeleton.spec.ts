@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 // @ts-expect-error JavaScript fixtures shared with the workspace checks.
-import { prepare } from "./fixtures.mjs";
+import { prepare, viewPaths } from "./fixtures.mjs";
 
 for (const view of ["Resumen", "Métricas"]) {
   test(`${view} replaces the initial metric skeleton with data`, async ({ page }) => {
@@ -13,7 +13,7 @@ for (const view of ["Resumen", "Métricas"]) {
       await pending;
       await route.fallback();
     });
-    await page.goto(`/?view=${encodeURIComponent(view)}`);
+    await page.goto(viewPaths[view]);
     await expect(page.locator(".skeleton-state-metrics")).toBeVisible();
     release();
     await expect(page.locator(".skeleton-state")).toHaveCount(0);
@@ -37,7 +37,7 @@ for (const width of [390, 1440]) {
         await pending;
         await route.fulfill({ status: 500, json: { detail: "Unavailable" } });
       });
-      await page.goto("/?view=Chatbots");
+      await page.goto("/chatbots");
       await page.locator("html").evaluate((element, value) => {
         element.dataset.theme = value;
       }, theme);

@@ -1,5 +1,5 @@
 import { chromium } from "@playwright/test";
-import { prepare, ids } from "./fixtures.mjs";
+import { prepare, ids, viewPaths } from "./fixtures.mjs";
 import { writeFile } from "node:fs/promises";
 const browser = await chromium.launch({ headless: true });
 const results = [];
@@ -8,9 +8,9 @@ for (const theme of ["light", "dark"]) {
     ["login", "/"],
     ...["Resumen", "Chatbots", "Documentos", "Métricas", "Configuración"].map((v) => [
       v,
-      `/?view=${encodeURIComponent(v)}`,
+      viewPaths[v],
     ]),
-    ["editor", `/?view=Chatbots&edit=${ids[0]}`],
+    ["editor", `/chatbots/${ids[0]}`],
     ["preview", `/preview?chatbot_id=${ids[0]}`],
   ]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });

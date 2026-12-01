@@ -84,8 +84,31 @@ Los controles corresponden a autenticación (RF-01–03), gestión y configuraci
 
 La dirección visual vigente se documenta en `../DESIGN.md`. Los estilos globales
 contienen los tokens compartidos; shell, acceso, administración, editor y prueba
-tienen sus propias hojas. `lib/navigation.ts` valida y construye rutas compatibles
-con los enlaces existentes; el estado de URL identifica sección, chatbot, paso y filtros.
+tienen sus propias hojas.
+
+### Rutas del panel
+
+Cada sección tiene su propia ruta (UI-10), en inglés aunque la interfaz esté en español:
+
+| Ruta                             | Sección                        |
+| -------------------------------- | ------------------------------ |
+| `/`                              | Resumen                        |
+| `/chatbots`                      | Lista de chatbots              |
+| `/chatbots/new?step=0`           | Crear chatbot                  |
+| `/chatbots/{chatbot_id}?step=2`  | Editar chatbot (pasos 0 a 4)   |
+| `/documents?chatbot_id=…`        | Documentos del chatbot         |
+| `/metrics?chatbot_id=…&period=…` | Métricas con sus filtros       |
+| `/settings`                      | Configuración                  |
+| `/accounts`                      | Cuentas (solo administradores) |
+| `/preview?chatbot_id=…`          | Vista previa del widget        |
+
+Las páginas viven en `app/(panel)/`. Su `layout.tsx` comparte la sesión, el menú
+lateral y la lista de chatbots, así que cambiar de sección no los recarga. La
+consulta (`?step=`, `?chatbot_id=`, filtros) guarda solo el estado interno de la
+sección. `lib/navigation.ts` valida y construye estas direcciones. Cada ruta acepta
+solo sus parámetros: cualquier otro, como el antiguo `?view=`, se rechaza sin
+redirigir. El aviso de cambios sin guardar del editor se
+mantiene al cambiar de sección, al usar el botón Atrás y al cerrar la pestaña.
 
 ### Pruebas
 
