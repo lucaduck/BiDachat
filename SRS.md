@@ -619,6 +619,7 @@ usabilidad; no añaden otro sistema de analítica ni alteran la arquitectura:
 - UI-05: El resumen compara consultas por chatbot y resultados mediante agregados reales del mismo periodo; no genera series inexistentes.
 - UI-06: La vista visual reutiliza el widget real, distingue apariencia de prueba conversacional y conserva fuentes compartidas al quitar una asociación.
 - UI-07: Enlaces, recursos y script generado se verifican mediante recorridos de navegador e integración externa independiente, incluyendo errores y permisos denegados.
+- UI-08 (aprobado el 10 de noviembre de 2026): La carga inicial de chatbots, resumen, métricas, documentos y configuración muestra skeletons acordes al contenido, con anuncio accesible, compatibilidad con ambos temas y movimiento reducido. Los estados vacíos y errores permanecen diferenciados de la carga.
 
 La especificación detallada, escenarios y matriz L01–L18 se conservan en
 `openspec/changes/professionalize-frontend-experience/`.

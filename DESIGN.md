@@ -394,6 +394,12 @@ Barras, línea y puntos usan `link`; los ejes usan `muted` y la cuadrícula `bor
 
 ### Alerts / loading
 
+La carga inicial de chatbots, resumen, métricas, documentos y configuración usa `SkeletonState`, con formas
+decorativas ocultas a lectores de pantalla y un único texto `role="status"`.
+Reutiliza los tokens `border` y `surface-muted` en ambos temas; su pulso suave se
+desactiva con movimiento reducido. Los botones y el widget conservan sus
+indicadores de operación. Los skeletons desaparecen al recibir datos o errores.
+
 Avisos informativos, éxito, advertencia y error usan las parejas semánticas y texto explícito. Error anuncia `role="alert"`; los demás avisos y carga usan `role="status"`. El spinner gira en 0.8 s lineal; `prefers-reduced-motion: reduce` elimina las animaciones, transiciones y desplazamiento suave de la interfaz administrativa.
 
 ### Editor progress and widget preview

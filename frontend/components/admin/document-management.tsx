@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { SelectField } from "@/components/ui/field";
-import { Alert, EmptyState, LoadingState } from "@/components/ui/status";
+import { Alert, EmptyState } from "@/components/ui/status";
+import { SkeletonState } from "@/components/ui/skeleton";
 import {
   listDocuments,
   retryDocument,
@@ -213,7 +214,7 @@ export function DocumentManagement({
       </form>
       {error ? <Alert tone="error">{error}</Alert> : null}
       {documents === null && !error ? (
-        <LoadingState label="Cargando documentos…" />
+        <SkeletonState variant="rows" label="Cargando documentos…" />
       ) : null}
       {documents?.length === 0 ? (
         <EmptyState

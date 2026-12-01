@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "@/components/auth/session-provider";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { Alert, LoadingState } from "@/components/ui/status";
+import { SkeletonState } from "@/components/ui/skeleton";
 import { useWorkspaceNavigation } from "@/lib/use-workspace-navigation";
 import { listChatbots } from "@/services/chatbot-service";
 import type { Chatbot } from "@/types/api";
@@ -78,7 +79,18 @@ export function AdminWorkspace() {
         </Alert>
       ) : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
-      {isLoading ? <LoadingState label="Cargando tu espacio de trabajo…" /> : null}
+      {isLoading && !loaded && !route.invalid ? (
+        route.view === "Chatbots" ||
+        route.view === "Resumen" ||
+        route.view === "Métricas" ? (
+          <SkeletonState
+            label={`Cargando ${route.view.toLowerCase()}…`}
+            variant={route.view === "Chatbots" ? "chatbots" : "metrics"}
+          />
+        ) : (
+          <LoadingState label="Cargando tu espacio de trabajo…" />
+        )
+      ) : null}
       {loaded && token && !route.invalid ? (
         <>
           {route.view === "Resumen" ? (

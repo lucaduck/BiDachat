@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { InputField, SelectField } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Alert, EmptyState, LoadingState } from "@/components/ui/status";
+import { Alert, EmptyState } from "@/components/ui/status";
+import { SkeletonState } from "@/components/ui/skeleton";
 import { getMetrics } from "@/services/metrics-service";
 import { getSatisfactionMetrics } from "@/services/satisfaction-service";
 import { metricsDateRange, type MetricsFilters } from "@/services/metrics-filters";
@@ -252,7 +253,7 @@ export function MetricsPanel({
         </Alert>
       ) : null}
       {!error && !metrics && !validation ? (
-        <LoadingState label="Cargando métricas…" />
+        <SkeletonState variant="metrics" label="Cargando métricas…" />
       ) : null}
       {metrics ? (
         <>

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
-import { Alert, LoadingState } from "@/components/ui/status";
+import { Alert } from "@/components/ui/status";
+import { SkeletonState } from "@/components/ui/skeleton";
 import { listLlmModels } from "@/services/chatbot-service";
 import { getSystemSettings, type SystemSettings } from "@/services/settings-service";
 import { getWidgetSettings, integrationScript } from "@/services/widget-settings";
@@ -83,7 +84,8 @@ export function SettingsPanel({
         </button>
       </Alert>
     );
-  if (!configuration) return <LoadingState label="Cargando configuración…" />;
+  if (!configuration)
+    return <SkeletonState variant="form" label="Cargando configuración…" />;
 
   return (
     <div className="settings-panel">
