@@ -10,6 +10,7 @@ services:
           cpus: ${LITELLM_CPUS:-1}
           memory: ${LITELLM_MEMORY_LIMIT:-1g}
     environment:
+      VERTEX_ENABLED: ${VERTEX_ENABLED:-false}
       VERTEX_PROJECT: ${VERTEX_PROJECT:-}
       VERTEX_LOCATION: ${VERTEX_LOCATION:-}
       VERTEX_MODEL: ${VERTEX_MODEL:-}
