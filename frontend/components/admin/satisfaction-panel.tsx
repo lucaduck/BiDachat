@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { MetricsPeriodTable } from "./metrics-period-table";
 import { Alert, LoadingState } from "@/components/ui/status";
 import { getSurveyComments } from "@/services/satisfaction-service";
 import type { SatisfactionMetrics, SurveyCommentsPage } from "@/types/api";
@@ -166,35 +167,30 @@ export function SatisfactionPanel({
       </div>
       <details className="metrics-data">
         <summary>Ver datos por periodo</summary>
-        <div className="metrics-table-scroll">
-          <table>
-            <caption>Ofertas y respuestas agrupadas por fecha de oferta en UTC</caption>
-            <thead>
-              <tr>
-                <th>Periodo</th>
-                <th>Ofertas</th>
-                <th>Respuestas</th>
-                <th>CSAT (4–5)</th>
-                <th>Claridad respondida</th>
-                <th>Resuelta</th>
-              </tr>
-            </thead>
-            <tbody>
-              {metrics.series.map((point) => (
-                <tr key={point.period_start}>
-                  <th scope="row">{point.period_start.slice(0, 10)}</th>
-                  <td>{point.offers}</td>
-                  <td>{point.responses}</td>
-                  <td>{point.satisfied}</td>
-                  <td>{point.clarity_count}</td>
-                  <td>
-                    {point.resolved} / {point.resolution_count}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <MetricsPeriodTable
+          caption="Ofertas y respuestas agrupadas por fecha de oferta en UTC"
+          columns={[
+            "Periodo",
+            "Ofertas",
+            "Respuestas",
+            "CSAT (4–5)",
+            "Claridad respondida",
+            "Resuelta",
+          ]}
+          points={metrics.series}
+          renderRow={(point) => (
+            <tr key={point.period_start}>
+              <th scope="row">{point.period_start.slice(0, 10)}</th>
+              <td>{point.offers}</td>
+              <td>{point.responses}</td>
+              <td>{point.satisfied}</td>
+              <td>{point.clarity_count}</td>
+              <td>
+                {point.resolved} / {point.resolution_count}
+              </td>
+            </tr>
+          )}
+        />
       </details>
       <section aria-label="Comentarios de visitantes" className="survey-comments">
         <h3>Comentarios voluntarios</h3>
@@ -230,7 +226,7 @@ export function SatisfactionPanel({
             ) : (
               <p>Sin comentarios en este periodo.</p>
             )}
-            <div className="survey-pagination">
+            <div className="metrics-pagination">
               <button
                 type="button"
                 disabled={offset === 0}

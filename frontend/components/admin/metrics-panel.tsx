@@ -108,12 +108,23 @@ export function MetricsPanel({
     }
     setValidation("");
     setDraft(next);
+    if (
+      selectedId === chatbotId &&
+      JSON.stringify(next) === JSON.stringify(initialFilters)
+    )
+      return;
     setMetrics(null);
     setSatisfaction(null);
     onFilterChange(selectedId, next);
   }
   function updateFilter(key: "period" | "interval" | "status", value: string) {
     const next = { ...draft, [key]: value } as MetricsFilters;
+    if (key === "period" && value === "month") {
+      next.startDate =
+        (draft.startDate || new Date().toISOString()).slice(0, 7) + "-01";
+      next.interval = "day";
+      next.endDate = "";
+    }
     setDraft(next);
     setValidation("");
     if (next.period !== "custom") applyFilters(next);
@@ -175,6 +186,7 @@ export function MetricsPanel({
           <option value="7">Últimos 7 días</option>
           <option value="30">Últimos 30 días</option>
           <option value="90">Últimos 90 días</option>
+          <option value="month">Mes calendario</option>
           <option value="custom">Fechas personalizadas</option>
         </SelectField>
         <SelectField
@@ -191,6 +203,7 @@ export function MetricsPanel({
         <SelectField
           id="metrics-interval"
           label="Agrupar por"
+          disabled={draft.period === "month"}
           value={draft.interval}
           onChange={(event) => updateFilter("interval", event.target.value)}
         >
@@ -198,6 +211,24 @@ export function MetricsPanel({
           <option value="week">Semana</option>
           <option value="month">Mes</option>
         </SelectField>
+        {draft.period === "month" && (
+          <>
+            <InputField
+              id="metrics-month"
+              label="Mes"
+              type="month"
+              required
+              value={draft.startDate.slice(0, 7)}
+              onChange={(event) =>
+                setDraft({
+                  ...draft,
+                  startDate: event.target.value ? event.target.value + "-01" : "",
+                })
+              }
+            />
+            <Button type="submit">Aplicar filtros</Button>
+          </>
+        )}
         {draft.period === "custom" ? (
           <>
             <InputField

@@ -39,10 +39,17 @@
 }
 .metrics-timeline {
   display: block;
-  width: 100%;
-  height: auto;
-  margin-top: 20px;
-  overflow: visible;
+  color: var(--link);
+  max-width: none;
+}
+.metrics-timeline[data-kind="time"] {
+  color: var(--warning);
+}
+.metrics-plot-window {
+  overflow-x: auto;
+  margin-top: 22px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 .metrics-timeline text {
   fill: var(--muted);
@@ -53,13 +60,19 @@
   stroke: var(--border);
   stroke-width: 1;
 }
-.metrics-bar,
+.metrics-timeline .metrics-axis-caption {
+  font-weight: 600;
+}
 .metrics-point {
-  fill: var(--link);
+  fill: currentColor;
+  stroke: var(--surface);
+  stroke-width: 1.5;
 }
 .metrics-line {
-  stroke: var(--link);
-  stroke-width: 2.5;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 2.75;
   fill: none;
 }
 .metrics-data summary {
@@ -174,20 +187,21 @@
 .survey-comments p {
   white-space: pre-wrap;
 }
-.survey-pagination {
+.metrics-pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
   margin-top: 14px;
 }
-.survey-pagination button {
+.metrics-pagination button {
   padding: 7px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
   background: var(--surface);
 }
-.survey-pagination button:disabled {
+.metrics-pagination button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }

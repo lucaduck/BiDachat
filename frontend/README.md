@@ -133,7 +133,11 @@ El procedimiento y límites se registran en `../docs/qa/frontend/acceptance.md`.
 
 La sección muestra consultas por periodo, tiempo medio de respuesta y distribución
 de estados usando la API autenticada. Los filtros incluyen chatbot, historial o
-7/30/90 días, fechas personalizadas, estado y agrupación diaria/semanal/mensual.
+7/30/90 días, mes calendario, fechas personalizadas, estado y agrupación diaria/semanal/mensual.
+Para ver un mes día a día, elige «Mes calendario», selecciona el mes y pulsa «Aplicar filtros».
+El área bajo la línea muestra las consultas. La curva del tiempo medio une mediciones
+consecutivas y deja huecos en los días sin medición. En pantallas estrechas puedes
+desplazar el gráfico horizontalmente para leer todas las fechas del mes.
 Las fechas son UTC y el rango personalizado incluye el día inicial y el final.
 Los filtros aplicados se conservan en la URL y al refrescar; las fechas personalizadas
 se confirman con «Aplicar filtros». «Actualizar» consulta los datos nuevamente.

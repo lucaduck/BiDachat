@@ -74,6 +74,78 @@ test("satisfaction uses the same period and chatbot, with safe administrative co
   await expect.poll(() => requests.at(-1)?.pathname.includes(ids[1])).toBe(true);
 });
 
+for (const kind of ["usage", "satisfaction"] as const) {
+  test(`${kind} table paginates 63 periods in order and resets after filtering`, async ({
+    page,
+  }) => {
+    await prepare(page);
+    const usage = kind === "usage";
+    const endpoint = usage ? "metrics" : "satisfaction-metrics";
+    const data = usage ? metrics(ids[0]) : satisfaction(ids[0]);
+    const emptyPeriod = usage
+      ? data.series[1]
+      : {
+          offers: 0,
+          responses: 0,
+          satisfied: 0,
+          clarity_count: 0,
+          resolved: 0,
+          resolution_count: 0,
+        };
+    const dates = Array.from(
+      { length: 63 },
+      (_, index) => new Date(Date.UTC(2026, 8, 30 + index)),
+    );
+    const labels = await page.evaluate(
+      ({ dates, usage }) => {
+        const formatter = new Intl.DateTimeFormat("es-EC", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC",
+        });
+        return dates.map((date) =>
+          usage ? formatter.format(new Date(date)) : date.slice(0, 10),
+        );
+      },
+      { dates: dates.map((date) => date.toISOString()), usage },
+    );
+    await page.route(`**/api/v1/chatbots/*/${endpoint}?*`, (route) => {
+      const filtered = new URL(route.request().url()).searchParams.has("started_at");
+      const series = dates.slice(0, filtered ? 20 : 63).map((date) => ({
+        ...emptyPeriod,
+        period_start: date.toISOString(),
+      }));
+      return route.fulfill({ json: { ...data, series } });
+    });
+    await page.goto("/?view=M%C3%A9tricas");
+    const table = page.locator("details").filter({
+      has: page.locator("summary", {
+        hasText: usage ? "Ver tabla de datos" : "Ver datos por periodo",
+      }),
+    });
+    await table.locator("summary").click();
+    const previous = table.getByRole("button", { name: "Anterior" });
+    const next = table.getByRole("button", { name: "Siguiente" });
+    const rows = table.getByRole("rowheader");
+    await expect(previous).toBeDisabled();
+    for (let start = 0; start < dates.length; start += 20) {
+      if (start) await next.click();
+      await expect(rows).toHaveText(labels.slice(start, start + 20));
+      await expect(table.getByRole("status")).toHaveText(
+        `Periodos ${start + 1}–${Math.min(start + 20, dates.length)} de 63`,
+      );
+    }
+    await expect(next).toBeDisabled();
+    await previous.click();
+    await expect(rows).toHaveText(labels.slice(40, 60));
+    await page.getByLabel("Periodo", { exact: true }).selectOption("30");
+    await table.locator("summary").click();
+    await expect(rows).toHaveText(labels.slice(0, 20));
+    await expect(next).toHaveCount(0);
+  });
+}
+
 test("functional chatbot preview offers the same survey after a completed answer", async ({
   page,
 }) => {
@@ -104,8 +176,10 @@ for (const theme of ["light", "dark"] as const) {
     await expect(
       page.getByRole("heading", { name: "Consultas por periodo" }),
     ).toBeVisible();
-    await expect(page.locator(".metrics-bar")).toHaveCount(3);
-    await expect(page.locator(".metrics-point")).toHaveCount(2);
+    await expect(page.locator(".metrics-area")).toHaveCount(1);
+    await expect(
+      page.locator('.metrics-timeline[data-kind="time"] .metrics-point'),
+    ).toHaveCount(2);
     for (const width of [1440, 1089, 390, 320]) {
       await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
       await page.evaluate(() => document.fonts.ready);
@@ -141,6 +215,62 @@ for (const theme of ["light", "dark"] as const) {
     ).toBeTruthy();
   });
 }
+
+test("calendar month plots every UTC day and keeps gaps in smoothed response times", async ({
+  page,
+}) => {
+  await prepare(page);
+  let latest: URL | undefined;
+  await page.route("**/api/v1/chatbots/*/metrics?*", (route) => {
+    latest = new URL(route.request().url());
+    const data = metrics(ids[0]);
+    if (latest.searchParams.get("started_at") === "2024-02-01T00:00:00.000Z") {
+      data.series = Array.from({ length: 29 }, (_, day) => ({
+        ...data.series[1],
+        period_start: new Date(Date.UTC(2024, 1, day + 1)).toISOString(),
+        total_queries: [1, 2, 3, 0, 1][day] ?? 0,
+        average_response_time_ms: [1000, 3000, 2000, null, 0][day] ?? null,
+      }));
+    }
+    return route.fulfill({ json: data });
+  });
+  await page.goto("/?view=M%C3%A9tricas&interval=month");
+  await page.getByLabel("Periodo", { exact: true }).selectOption("month");
+  await page.getByLabel("Mes", { exact: true }).fill("2024-02");
+  await page.getByRole("button", { name: "Aplicar filtros" }).click();
+  await expect
+    .poll(() => latest?.searchParams.get("started_at"))
+    .toBe("2024-02-01T00:00:00.000Z");
+  expect(latest?.searchParams.get("ended_at")).toBe("2024-03-01T00:00:00.000Z");
+  expect(latest?.searchParams.get("interval")).toBe("day");
+  await page.reload();
+  await expect(page.getByLabel("Mes", { exact: true })).toHaveValue("2024-02");
+  const dailyLabels = Array.from({ length: 29 }, (_, i) =>
+    String(i + 1).padStart(2, "0"),
+  );
+  for (const kind of ["queries", "time"])
+    await expect(
+      page.locator(`.metrics-timeline[data-kind="${kind}"] .metrics-date-tick`),
+    ).toHaveText(dailyLabels);
+  const time = page.locator('.metrics-timeline[data-kind="time"]');
+  await expect(time.locator("circle.metrics-point")).toHaveCount(4);
+  await expect(time.locator(".metrics-line")).toHaveAttribute(
+    "d",
+    /^\s*M[^M]+C[^M]+C[^M]+M[^CM]+$/,
+  );
+  await expect(page.locator(".metrics-area")).toHaveAttribute("d", /Z$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const frame = page.locator(".metrics-plot-window").first();
+  await frame.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => frame.evaluate((el) => el.scrollWidth > el.clientWidth))
+    .toBe(true);
+  await frame.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  await expect(frame.locator(".metrics-date-tick").last()).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+});
 
 test("filters use API date boundaries and survive refresh without submitting invalid dates", async ({
   page,

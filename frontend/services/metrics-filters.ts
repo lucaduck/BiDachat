@@ -1,4 +1,4 @@
-export type MetricsPeriod = "all" | "7" | "30" | "90" | "custom";
+export type MetricsPeriod = "all" | "7" | "30" | "90" | "month" | "custom";
 export type MetricsInterval = "day" | "week" | "month";
 export type MetricsStatus = "all" | "completed" | "failed" | "processing";
 export type MetricsFilters = {
@@ -17,6 +17,14 @@ export function isCalendarDate(value: string) {
 }
 export function metricsDateRange(filters: MetricsFilters, now = new Date()) {
   if (filters.period === "all") return {};
+  if (filters.period === "month") {
+    if (!isCalendarDate(filters.startDate) || !filters.startDate.endsWith("-01"))
+      throw new Error("Selecciona un mes válido.");
+    const start = new Date(filters.startDate + "T00:00:00Z");
+    const end = new Date(start);
+    end.setUTCMonth(end.getUTCMonth() + 1);
+    return { startedAt: start.toISOString(), endedAt: end.toISOString() };
+  }
   if (filters.period === "custom") {
     if (
       !isCalendarDate(filters.startDate) ||

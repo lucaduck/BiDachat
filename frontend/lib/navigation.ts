@@ -54,11 +54,13 @@ export function parseWorkspaceRoute(search: string): WorkspaceRoute {
       (id && !UUID_PATTERN.test(id)) ||
       (rawStep !== null && !/^[0-4]$/.test(rawStep)) ||
       (params.has("mode") && params.get("mode") !== "create") ||
-      (period && !["all", "7", "30", "90", "custom"].includes(period)) ||
+      (period && !["all", "7", "30", "90", "month", "custom"].includes(period)) ||
       (interval && !["day", "week", "month"].includes(interval)) ||
       (status && !["all", "completed", "failed", "processing"].includes(status)) ||
       (startDate && !isCalendarDate(startDate)) ||
       (endDate && !isCalendarDate(endDate)) ||
+      (period === "month" &&
+        (!startDate?.endsWith("-01") || (interval && interval !== "day"))) ||
       (period === "custom" && (!startDate || !endDate || startDate > endDate)),
   );
   return {
@@ -72,7 +74,7 @@ export function parseWorkspaceRoute(search: string): WorkspaceRoute {
     creating: view === "Chatbots" && params.get("mode") === "create" && !edit,
     chatbotId: id && UUID_PATTERN.test(id) ? id : undefined,
     period:
-      period && ["all", "7", "30", "90", "custom"].includes(period)
+      period && ["all", "7", "30", "90", "month", "custom"].includes(period)
         ? (period as WorkspaceRoute["period"])
         : undefined,
     interval:
@@ -107,11 +109,16 @@ export function workspaceUrl(
   }
   if (route.chatbotId && UUID_PATTERN.test(route.chatbotId))
     params.set("chatbot_id", route.chatbotId);
-  if (route.period && ["all", "7", "30", "90", "custom"].includes(route.period))
+  if (
+    route.period &&
+    ["all", "7", "30", "90", "month", "custom"].includes(route.period)
+  )
     params.set("period", route.period);
   if (route.view === "Métricas") {
     if (route.interval) params.set("interval", route.interval);
     if (route.status) params.set("status", route.status);
+    if (route.period === "month" && route.startDate)
+      params.set("start_date", route.startDate);
     if (route.period === "custom") {
       if (route.startDate) params.set("start_date", route.startDate);
       if (route.endDate) params.set("end_date", route.endDate);
