@@ -1,5 +1,3 @@
-from collections import defaultdict, deque
-from time import monotonic
 from typing import Annotated
 from uuid import UUID
 
@@ -7,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_database_session
+from app.core.rate_limit import SlidingWindowRateLimiter
 from app.llm.provider import ProviderError
 from app.schemas.query import QueryRequest, QueryResponse
 from app.services.conversation_service import ConversationService
@@ -17,7 +16,7 @@ from app.services.widget_identity_service import (
 )
 
 router = APIRouter(tags=["queries"])
-_requests: dict[str, deque[float]] = defaultdict(deque)
+_requests = SlidingWindowRateLimiter(limit=10, window_seconds=60)
 
 
 def require_widget_origin(request: Request) -> str:
@@ -32,17 +31,12 @@ def require_widget_origin(request: Request) -> str:
 
 
 def _check_query_limit(client: str) -> None:
-    now = monotonic()
-    recent = _requests[client]
-    while recent and now - recent[0] > 60:
-        recent.popleft()
-    if len(recent) >= 10:
+    if not _requests.allow(client):
         raise HTTPException(
             status_code=429,
             detail="Demasiadas consultas. Inténtalo en un minuto.",
             headers={"Retry-After": "60"},
         )
-    recent.append(now)
 
 
 @router.post("/chatbots/{chatbot_id}/queries", response_model=QueryResponse)
