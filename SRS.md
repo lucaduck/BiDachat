@@ -184,6 +184,8 @@ los datos persistentes y el backend permanecen en infraestructura propia.
 | **RF-22** | El sistema deberá devolver al usuario la respuesta generada mediante la interfaz conversacional. |
 | **RF-23** | El chatbot deberá poder ser utilizado desde el mecanismo de integración definido para el dashboard correspondiente. |
 | **RF-32** | El sistema deberá mantener, durante una sesión anónima acotada, los turnos recientes de cada conversación para que el chatbot pueda responder preguntas de seguimiento sin pedir nuevamente información ya proporcionada. La memoria deberá aislarse por chatbot y origen, expirar y excluir imágenes. |
+| **RF-46** | El sistema deberá transmitir la respuesta del modelo al widget de forma progresiva (streaming), de modo que el usuario vea el inicio de la respuesta mientras el resto se genera. Aprobado el 2026-11-30. |
+| **RF-47** | Cada respuesta deberá indicar al usuario qué documentos del chatbot se usaron como fuente o, si no hay evidencia suficiente, declararlo explícitamente. Aprobado el 2026-11-30. |
 
 ## 5.5 Métricas de uso
 
@@ -233,6 +235,44 @@ los datos persistentes y el backend permanecen en infraestructura propia.
 | **RNF-15** | Despliegue | El backend, PostgreSQL/pgvector, el almacenamiento documental y los servicios locales de RAG e inferencia deberán ejecutarse en infraestructura controlada por BI-DATA; no se utilizarán servicios externos de base de datos ni de backend. Las únicas integraciones externas de ejecución permitidas serán las API de proveedores de IA configurados. |
 
 > **Nota:** `RNF-05` y `RNF-10` expresan condiciones muy similares desde categorías distintas. Se mantienen porque así constan actualmente en la fuente de requisitos. Su posible consolidación deberá aprobarse antes de eliminar cualquiera de los dos.
+
+## 6.1 Umbrales de aceptación del componente de IA
+
+Aprobados por el usuario el 2026-11-30. Se miden con el procedimiento de la sección 6.2.
+
+| ID | Indicador | Umbral | Qué se mide |
+|---|---|---|---|
+| **RNF-16** | Tiempo hasta el primer token (TTFT) | **p95 ≤ 2000 ms** | Desde que el backend recibe la consulta hasta que envía el primer fragmento de la respuesta (requiere RF-46) |
+| **RNF-17** | Latencia de recuperación Top-K | **p95 ≤ 1000 ms** | Generación del embedding de la pregunta más la búsqueda vectorial de los K = 5 fragmentos |
+| **RNF-18** | Éxito de extremo a extremo (E2E) | **≥ 95 %** | Consultas que terminan en estado `completed` y cuya respuesta se muestra completa en el widget |
+| **RNF-19** | Precisión contextual | **≥ 80 %** | Preguntas con respuesta en las fuentes que se responden correctamente con el dato esperado |
+| **RNF-20** | Alucinaciones | **≤ 5 %** | Respuestas que afirman algún dato que no está en las fuentes, en el contexto de página ni en la imagen |
+| **RNF-21** | Transparencia | **≥ 90 %** | Respuestas que citan la fuente correcta (con evidencia) o declaran que no hay evidencia (sin ella), según RF-47 |
+
+## 6.2 Procedimiento de evaluación
+
+**Configuración de referencia:** proveedor Vertex AI con `gemini-3.1-flash-lite`, perfil de embeddings vigente, K = 5, despliegue Docker sin otras cargas. Otras configuraciones (por ejemplo, Ollama local) se informan aparte y no se juzgan con estos umbrales.
+
+**Conjunto de evaluación:** 50 preguntas versionadas en el repositorio sobre al menos tres chatbots con fuentes de BI-DATA:
+
+- 40 preguntas **con respuesta** en las fuentes, cada una con su respuesta esperada y el documento que la contiene;
+- 10 preguntas **fuera de alcance**, cuya respuesta correcta es declarar que no hay evidencia.
+
+**Ejecución:** las 50 preguntas se ejecutan dos veces (100 consultas). Se descarta una consulta inicial de calentamiento.
+
+**Cálculo de cada indicador:**
+
+| Indicador | Fórmula | Muestra |
+|---|---|---|
+| RNF-16 y RNF-17 | Percentil 95 de los tiempos registrados por el backend | 100 consultas |
+| RNF-18 | Consultas completadas y mostradas / consultas enviadas | 100 consultas |
+| RNF-19 | Respuestas correctas / preguntas con respuesta | 80 respuestas (40 × 2) |
+| RNF-20 | Respuestas con al menos un dato no sustentado / respuestas totales | 100 respuestas |
+| RNF-21 | (Fuente correcta citada + falta de evidencia declarada) / respuestas totales | 100 respuestas |
+
+**Revisión de calidad:** RNF-19, RNF-20 y RNF-21 se califican con una rúbrica escrita (correcta, parcial o incorrecta; dato sustentado o no; fuente correcta o no). Una respuesta parcial no cuenta como correcta.
+
+**Evidencia:** cada ejecución se guarda en `docs/qa/` con fecha, versión del código, modelo, conjunto usado, resultados por pregunta y los seis indicadores. Un umbral se considera cumplido solo con esa evidencia.
 
 ---
 
@@ -489,6 +529,8 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 - **CA-UC06-14:** Tras una respuesta completada, «Finalizar conversación» registra una sola oferta y muestra la encuesta; «Nueva conversación» y «Cerrar asistente» no la ofrecen automáticamente.
 - **CA-UC06-15:** El usuario puede omitir o enviar una satisfacción de 1 a 5 con campos opcionales; un reenvío idéntico se confirma sin duplicar y uno diferente se rechaza. Un fallo de red conserva el borrador.
 - **CA-UC06-16:** La API de encuesta rechaza de forma indistinguible conversaciones ajenas, vencidas o sin respuesta completada; exige origen e identidad vigentes y limita solicitudes.
+- **CA-UC06-17 (RF-46):** Cuando el modelo empieza a generar, el widget muestra el primer fragmento de la respuesta antes de que termine la generación; el backend registra el tiempo hasta ese primer fragmento y el tiempo total. Si la transmisión falla a mitad, el widget conserva el texto recibido, informa el error y la consulta queda como fallida.
+- **CA-UC06-18 (RF-47):** Cuando la respuesta se apoya en fuentes del chatbot, el widget muestra el nombre de cada documento usado (y su página si existe) sin exponer rutas internas ni fuentes de otros chatbots. Cuando no hay evidencia suficiente, la respuesta lo declara y no muestra fuentes.
 
 ## UC-07 — Realizar una consulta multimodal con imagen
 
@@ -567,7 +609,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 | **UC-03** Configurar chatbot | RF-08, RF-09, RF-11 |
 | **UC-04** Gestionar documentos y RAG | RF-13, RF-14, RF-15, RF-16, RF-17 |
 | **UC-05** Integrar chatbot | RF-10, RF-23 |
-| **UC-06** Consulta conversacional | RF-16, RF-18, RF-20, RF-21, RF-22, RF-24, RF-25, RF-26, RF-31, RF-32, RF-33, RF-37, RF-39 |
+| **UC-06** Consulta conversacional | RF-16, RF-18, RF-20, RF-21, RF-22, RF-24, RF-25, RF-26, RF-31, RF-32, RF-33, RF-37, RF-39, RF-46, RF-47 |
 | **UC-07** Consulta multimodal | RF-12, RF-16, RF-18, RF-19, RF-20, RF-21, RF-22, RF-24, RF-25 |
 | **UC-08** Consultar métricas | RF-24, RF-25, RF-26, RF-27, RF-38, RF-39 |
 
@@ -631,7 +673,7 @@ Además:
 1. **Normalización de RF:** este SRS corrige la duplicación actual de `RF-11` y `RF-12` mediante renumeración única.
 2. **RNF-05 y RNF-10:** se mantienen separados aunque actualmente son similares.
 3. **Criterios de aceptación:** los criterios `CA-*` fueron derivados de los requisitos existentes para volverlos verificables. La fuente de Notion establece que las historias de usuario deben tener criterios de aceptación, pero no contiene todavía estos criterios detallados.
-4. **Umbrales de rendimiento:** no se establece un tiempo máximo de respuesta porque la fuente actual no define un valor cuantitativo aprobado.
+4. **Umbrales de rendimiento y calidad:** resuelto el 2026-11-30. El usuario aprobó los umbrales RNF-16 a RNF-21 (sección 6.1) para la configuración de referencia con Vertex AI. RF-46 (streaming) y RF-47 (fuentes en la respuesta) se implementaron el 2026-11-30; el backend registra `first_token_ms` y `retrieval_ms` en cada consulta. Falta crear el conjunto de 50 preguntas y ejecutar la evaluación de la sección 6.2.
 5. **Alcance de la versión completa:** las funcionalidades adicionales aprobadas deberán documentarse en una revisión posterior de este SRS.
 
 ---

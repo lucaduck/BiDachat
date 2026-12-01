@@ -23,6 +23,12 @@ Al vencer una conversación se borran sus mensajes, pero las consultas y métric
 docker compose exec -T backend python -m app.cleanup_conversations
 ```
 
+## Respuesta transmitida y fuentes
+
+- **Streaming (RF-46):** el widget pide la respuesta con `Accept: text/event-stream` y la va mostrando mientras el modelo la genera. Si el flujo se corta, conserva el texto recibido y lo marca como «Respuesta incompleta».
+- **Fuentes (RF-47):** cada fragmento de documento se entrega al modelo numerado (`[1] Documento: ventas.pdf, página 3`). El modelo cita esos números y el widget muestra debajo la lista «Fuentes». Si no hay evidencia, la respuesta lo dice y no muestra fuentes.
+- Los números de cita se quitan antes de guardar la respuesta en la memoria, porque solo tienen sentido en la respuesta actual.
+
 ## Contexto de la página
 
 El integrador indica qué zona del dashboard puede leer el widget con `data-context-selector`. En cada pregunta el widget toma el texto visible de esa zona, sin botones ni elementos marcados con `data-bidachat-ignore`, hasta 6000 caracteres.

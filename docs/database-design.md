@@ -10,20 +10,20 @@ Fuente editable del diagrama: [`diagrams/database-erd.mmd`](diagrams/database-er
 
 Son 12 tablas de dominio, más `schema_migrations`, que registra la versión aplicada.
 
-| Grupo         | Tabla                   | Qué guarda                                                                            |
-| ------------- | ----------------------- | ------------------------------------------------------------------------------------- |
-| Acceso        | `users`                 | Investigadores administradores (email único, contraseña cifrada)                      |
-|               | `auth_sessions`         | Refresh tokens JWT (solo su hash), con rotación por familia y revocación              |
-|               | `login_attempts`        | Intentos fallidos de acceso, para bloquear ataques de fuerza bruta                    |
-| Configuración | `llm_models`            | Catálogo de pares proveedor/modelo que se pueden elegir                               |
-|               | `chatbots`              | Nombre, instrucciones, modelo configurado y apariencia del widget (`widget_settings`) |
-| Conocimiento  | `documents`             | Fuentes subidas: archivo privado, estado de procesamiento y perfil de embeddings      |
-|               | `chatbot_documents`     | Qué chatbots pueden usar cada documento (relación N:M)                                |
-|               | `document_chunks`       | Fragmentos de texto con su vector de 768 dimensiones                                  |
-| Uso           | `queries`               | Cada pregunta: estado, modelo que respondió y tiempo de respuesta                     |
-|               | `conversations`         | Memoria temporal del widget por chatbot, origen e identidad                           |
-|               | `conversation_messages` | Turnos recordados (pregunta y respuesta)                                              |
-|               | `conversation_feedback` | Encuesta de satisfacción de cada conversación                                         |
+| Grupo         | Tabla                   | Qué guarda                                                                                |
+| ------------- | ----------------------- | ----------------------------------------------------------------------------------------- |
+| Acceso        | `users`                 | Investigadores administradores (email único, contraseña cifrada)                          |
+|               | `auth_sessions`         | Refresh tokens JWT (solo su hash), con rotación por familia y revocación                  |
+|               | `login_attempts`        | Intentos fallidos de acceso, para bloquear ataques de fuerza bruta                        |
+| Configuración | `llm_models`            | Catálogo de pares proveedor/modelo que se pueden elegir                                   |
+|               | `chatbots`              | Nombre, instrucciones, modelo configurado y apariencia del widget (`widget_settings`)     |
+| Conocimiento  | `documents`             | Fuentes subidas: archivo privado, estado de procesamiento y perfil de embeddings          |
+|               | `chatbot_documents`     | Qué chatbots pueden usar cada documento (relación N:M)                                    |
+|               | `document_chunks`       | Fragmentos de texto con su vector de 768 dimensiones                                      |
+| Uso           | `queries`               | Cada pregunta: estado, modelo que respondió y tiempos (total, primer token, recuperación) |
+|               | `conversations`         | Memoria temporal del widget por chatbot, origen e identidad                               |
+|               | `conversation_messages` | Turnos recordados (pregunta y respuesta)                                                  |
+|               | `conversation_feedback` | Encuesta de satisfacción de cada conversación                                             |
 
 ## Reglas principales
 
@@ -77,7 +77,10 @@ Hay tres redundancias deliberadas:
 
 1. **Carga:** se valida el tipo y el tamaño (documentos de hasta 20 MiB; imágenes de hasta 4 MiB), se guarda el archivo y se crea la fila `pending`.
 2. **Procesamiento:** pasa a `processing`. Los fragmentos se insertan todos juntos en una transacción corta, y el documento pasa a `ready` o `failed`. Ver [procesamiento RAG](diagrams/rag-document-processing.png).
-3. **Consulta:** se registra `processing` con el modelo configurado. Al terminar se guardan la respuesta, el estado y `response_time_ms`, medido desde que llega la petición hasta que la respuesta está lista en el backend.
+3. **Consulta:** se registra `processing` con el modelo configurado. Al terminar se guardan la respuesta, el estado y tres tiempos, todos medidos en el backend:
+   - `response_time_ms`: desde que llega la petición hasta que la respuesta está completa.
+   - `first_token_ms` (RNF-16): desde que llega la petición hasta el primer fragmento transmitido.
+   - `retrieval_ms` (RNF-17): embedding de la pregunta más la búsqueda de los K fragmentos.
 
 ## Comprobación
 

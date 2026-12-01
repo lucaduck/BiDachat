@@ -50,3 +50,7 @@ class Query(Base):
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     response_time_ms: Mapped[int | None] = mapped_column(BigInteger)
+    # RNF-16: reception until the first streamed fragment.
+    first_token_ms: Mapped[int | None] = mapped_column(BigInteger)
+    # RNF-17: question embedding plus the Top-K vector search.
+    retrieval_ms: Mapped[int | None] = mapped_column(BigInteger)

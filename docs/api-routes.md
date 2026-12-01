@@ -37,7 +37,7 @@ el documento OpenAPI.
 | `DELETE /api/v1/chatbots/{chatbot_id}/documents/{document_id}`          | Administrativo                                       | Quita una fuente del contexto del chatbot.                                                                                                                               |
 | `POST /api/v1/chatbots/{chatbot_id}/documents/{document_id}/processing` | Administrativo                                       | Reintenta procesar una fuente fallida o pendiente.                                                                                                                       |
 | `GET /api/v1/chatbots/{chatbot_id}/metrics`                             | Administrativo                                       | Consulta consultas, tiempos y estados, con filtros y agrupación.                                                                                                         |
-| `POST /api/v1/chatbots/{chatbot_id}/queries`                            | Público, con límite                                  | Recibe la pregunta y una imagen opcional del widget; recupera contexto y devuelve la respuesta.                                                                              |
+| `POST /api/v1/chatbots/{chatbot_id}/queries`                            | Público, con límite                                  | Recibe la pregunta y una imagen opcional del widget; recupera contexto y devuelve la respuesta con sus fuentes. Con `Accept: text/event-stream` la transmite por partes. |
 | `POST /api/v1/chatbots/{chatbot_id}/survey-offers`                      | Público, con origen e identidad verificados y límite | Registra una oferta voluntaria tras una respuesta completada.                                                                                                            |
 | `POST /api/v1/chatbots/{chatbot_id}/survey-responses`                   | Público, con origen e identidad verificados y límite | Registra una única valoración por conversación.                                                                                                                          |
 | `GET /api/v1/chatbots/{chatbot_id}/satisfaction-metrics`                | Administrativo                                       | Agrega ofertas y valoraciones por fecha UTC de oferta.                                                                                                                   |
@@ -45,6 +45,23 @@ el documento OpenAPI.
 
 El widget envía cada consulta por HTTP `POST` a la API REST. No mantiene una
 conexión WebSocket.
+
+**Respuesta transmitida (RF-46).** Si la petición incluye
+`Accept: text/event-stream`, la misma ruta responde con Server-Sent Events:
+
+| Evento  | Datos                                 | Cuándo                                                                |
+| ------- | ------------------------------------- | --------------------------------------------------------------------- |
+| `start` | `query_id`, `conversation_id`         | La consulta fue aceptada                                              |
+| `delta` | `text`                                | Cada fragmento de la respuesta, en orden                              |
+| `done`  | El mismo objeto que la respuesta JSON | La respuesta terminó                                                  |
+| `error` | `detail`                              | El proveedor falló a mitad de la respuesta; la consulta queda fallida |
+
+Sin esa cabecera, la ruta devuelve el JSON completo, como antes.
+
+**Fuentes (RF-47).** La respuesta cita los fragmentos usados con números como
+`[1]`, y `sources` lista cada número con el documento y su página
+(`{"reference": 1, "document": "ventas.pdf", "page": 3}`). Si las fuentes no
+contienen la respuesta, `sources` queda vacío y el texto lo declara.
 El cuerpo de la consulta acepta `page_context` opcional, texto plano de hasta
 6000 caracteres extraído de la región visible que el sitio anfitrión declara.
 Se procesa solo para la respuesta actual y no se guarda en las métricas.

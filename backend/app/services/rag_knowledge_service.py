@@ -41,6 +41,7 @@ class RetrievedChunk:
     content: str
     page_number: int | None
     distance: float
+    document_name: str = ""
 
 
 class RagKnowledgeService:
@@ -193,6 +194,7 @@ class RagKnowledgeService:
                 DocumentChunk.content,
                 DocumentChunk.page_number,
                 distance,
+                Document.original_filename,
             )
             .join(Document, Document.id == DocumentChunk.document_id)
             .join(ChatbotDocument, ChatbotDocument.document_id == Document.id)
@@ -212,8 +214,16 @@ class RagKnowledgeService:
                 content=content,
                 page_number=page_number,
                 distance=float(chunk_distance),
+                document_name=document_name,
             )
-            for chunk_id, document_id, content, page_number, chunk_distance in result
+            for (
+                chunk_id,
+                document_id,
+                content,
+                page_number,
+                chunk_distance,
+                document_name,
+            ) in result
         ]
 
     async def _get_locked_document(

@@ -66,22 +66,24 @@ def test_vertex_switch_and_retirement_preserve_queries(monkeypatch):
                 assert first_id in {model.id for model in models}
                 assert second_id not in {model.id for model in models}
 
-                async def answer(self, **kwargs):
+                async def answer_stream(self, **kwargs):
                     if not self.settings.vertex_model_available(kwargs["model"]):
                         raise ProviderConfigurationError("Unavailable")
-                    return "42"
+                    yield "42"
 
-                monkeypatch.setattr(LlmProvider, "answer", answer)
+                monkeypatch.setattr(LlmProvider, "answer_stream", answer_stream)
                 conversation = ConversationService(settings)
-                completed = await conversation.ask(
+                finished = await conversation.ask(
                     session,
                     chatbot_id=bot_id,
                     question="Total?",
                     image=None,
                     image_mime_type=None,
                 )
+                completed = finished.query
                 assert completed.executed_llm_model_id == first_id
                 assert completed.response_time_ms is not None
+                assert completed.first_token_ms is not None
                 changed = settings.model_copy(
                     update={
                         "vertex_model": retired_model,

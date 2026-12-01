@@ -63,6 +63,8 @@ class QueryService:
         query_id: UUID,
         answer: str,
         completed_at: datetime | None = None,
+        first_token_at: datetime | None = None,
+        retrieval_ms: int | None = None,
     ) -> Query:
         query = await self._get_processing_query(session, query_id)
         normalized_answer = answer.strip()
@@ -75,6 +77,7 @@ class QueryService:
         query.status = "completed"
         query.completed_at = finished_at
         query.response_time_ms = response_time_ms
+        self._record_timings(query, first_token_at, retrieval_ms)
         await session.flush()
         return query
 
@@ -85,6 +88,8 @@ class QueryService:
         query_id: UUID,
         error_code: str,
         completed_at: datetime | None = None,
+        first_token_at: datetime | None = None,
+        retrieval_ms: int | None = None,
     ) -> Query:
         query = await self._get_processing_query(session, query_id)
         normalized_error_code = error_code.strip()
@@ -99,8 +104,22 @@ class QueryService:
                 query.received_at,
                 completed_at,
             )
+        self._record_timings(query, first_token_at, retrieval_ms)
         await session.flush()
         return query
+
+    @staticmethod
+    def _record_timings(
+        query: Query, first_token_at: datetime | None, retrieval_ms: int | None
+    ) -> None:
+        if first_token_at is not None:
+            query.first_token_ms = _elapsed_milliseconds(
+                query.received_at, first_token_at
+            )
+        if retrieval_ms is not None:
+            if retrieval_ms < 0:
+                raise QueryValidationError("Retrieval time must not be negative")
+            query.retrieval_ms = retrieval_ms
 
     async def _get_processing_query(
         self,

@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_database_session
+from app.api.dependencies import get_database
 from app.api.queries import _requests
 from app.core.config import Settings
 from app.llm.provider import LlmProvider, ProviderConfigurationError
@@ -15,6 +15,7 @@ from app.main import create_app
 from app.schemas.query import QueryRequest
 from app.services.conversation_service import ConversationService
 from app.services.document_processing_service import DocumentProcessingService
+from tests.conversation_fakes import fake_database, streamed
 
 
 def test_query_image_validation_rejects_type_mismatch() -> None:
@@ -79,8 +80,8 @@ def test_public_query_endpoint_returns_answer_without_admin_token(monkeypatch):
             conversation_id=conversation_id,
         )
 
-    app.dependency_overrides[get_database_session] = fake_session
-    monkeypatch.setattr(ConversationService, "ask", fake_ask)
+    app.dependency_overrides[get_database] = fake_database()
+    monkeypatch.setattr(ConversationService, "ask_stream", streamed(fake_ask))
     with TestClient(app) as client:
         response = client.post(
             f"/api/v1/chatbots/{chatbot_id}/queries",
@@ -115,8 +116,8 @@ def test_public_query_endpoint_limits_repeated_requests(monkeypatch):
             id=uuid4(), answer="OK", response_time_ms=1, completed_at=datetime.now(UTC)
         )
 
-    app.dependency_overrides[get_database_session] = fake_session
-    monkeypatch.setattr(ConversationService, "ask", fake_ask)
+    app.dependency_overrides[get_database] = fake_database()
+    monkeypatch.setattr(ConversationService, "ask_stream", streamed(fake_ask))
     with TestClient(app) as client:
         url = f"/api/v1/chatbots/{uuid4()}/queries"
         for _ in range(10):

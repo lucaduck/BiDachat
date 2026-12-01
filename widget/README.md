@@ -50,9 +50,16 @@ al chatbot o al proveedor de IA configurado.
 
 Las respuestas del asistente se presentan con párrafos, listas, énfasis y bloques
 de código cuando el modelo los devuelve. El widget construye estos elementos
-como nodos de texto seguros; no interpreta HTML recibido del modelo. La API no
-envía referencias documentales en la respuesta actual, por lo que el widget no
-presenta una atribución de fuente sin datos verificables.
+como nodos de texto seguros; no interpreta HTML recibido del modelo.
+
+La respuesta aparece mientras se genera: el widget pide `text/event-stream` y
+muestra cada fragmento al llegar (RF-46). Si el servidor responde con JSON, la
+muestra completa al final. Si la conexión falla a mitad, conserva el texto
+recibido, marca «Respuesta incompleta» y devuelve la pregunta al campo. Al
+terminar, lista bajo la respuesta las **Fuentes** que el modelo citó con `[n]`,
+agrupadas por documento y página, por ejemplo «[1, 2] ventas.pdf, p. 3» (RF-47).
+Solo se muestran citas que corresponden a fragmentos realmente recuperados. El
+formato de los eventos está en [Rutas de la API](../docs/api-routes.md).
 
 La apariencia usa `data-primary-color` (color hexadecimal) y `data-icon`.
 Los iconos admitidos son `bot`, `chat`, `chart`, `book`, `sparkles` y `headset`.

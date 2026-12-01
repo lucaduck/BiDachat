@@ -45,9 +45,22 @@ class QueryRequest(BaseModel):
         return base64.b64decode(self.image_base64) if self.image_base64 else None
 
 
+class QuerySourceResponse(BaseModel):
+    """A chatbot document cited by the answer (RF-47)."""
+
+    reference: int = Field(description="Número citado en la respuesta, como [1].")
+    document: str = Field(description="Nombre original del documento.")
+    page: int | None = Field(default=None, description="Página, si se conoce.")
+
+
 class QueryResponse(BaseModel):
     id: UUID
     answer: str
     response_time_ms: int
+    first_token_ms: int | None = None
     completed_at: datetime
     conversation_id: UUID | None = None
+    sources: list[QuerySourceResponse] = Field(
+        default_factory=list,
+        description="Documentos citados; vacío si no hubo evidencia en las fuentes.",
+    )

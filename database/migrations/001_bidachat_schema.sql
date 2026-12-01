@@ -489,6 +489,25 @@ CREATE INDEX auth_sessions_user_family_idx ON auth_sessions (user_id, family_id)
 CREATE INDEX auth_sessions_replaced_by_id_idx ON auth_sessions (replaced_by_id);
 \endif
 
+-- Timing breakdown for RNF-16 (time to first token) and RNF-17 (Top-K
+-- retrieval). The columns are nullable and need no backfill, so this block is
+-- safe to run on every install and upgrade.
+ALTER TABLE queries ADD COLUMN IF NOT EXISTS first_token_ms bigint;
+ALTER TABLE queries ADD COLUMN IF NOT EXISTS retrieval_ms bigint;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'queries'::regclass
+        AND conname = 'queries_timing_breakdown_check') THEN
+        ALTER TABLE queries ADD CONSTRAINT queries_timing_breakdown_check CHECK (
+            (first_token_ms IS NULL OR first_token_ms >= 0)
+            AND (retrieval_ms IS NULL OR retrieval_ms >= 0)
+            AND (first_token_ms IS NULL OR response_time_ms IS NULL
+                 OR first_token_ms <= response_time_ms)
+        );
+    END IF;
+END
+$$;
+
 INSERT INTO schema_migrations (migration) VALUES ('001_bidachat_schema')
 ON CONFLICT (migration) DO NOTHING;
 \endif
