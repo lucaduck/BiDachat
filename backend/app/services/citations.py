@@ -11,8 +11,10 @@ CITATION = re.compile(r"\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\](?!\()")
 CITATION_RULES = (
     "Cada fragmento de los documentos tiene un número entre corchetes. Después "
     "de cada dato que tomes de un fragmento, escribe su número, por ejemplo [1] "
-    "o [1, 2]. No cites el contexto de la página ni la imagen. Si los documentos "
-    "no contienen la respuesta, dilo claramente y no escribas números de fuente."
+    "o [1, 2]. La imagen adjunta y el contexto de la página también son "
+    "evidencia válida: úsalos para responder, pero no les pongas número. Solo si "
+    "ni los documentos, ni la imagen, ni el contexto de la página contienen la "
+    "respuesta, dilo claramente y no escribas números de fuente."
 )
 
 
