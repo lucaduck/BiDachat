@@ -36,6 +36,14 @@ BEGIN
         RAISE EXCEPTION 'The vector extension is not installed';
     END IF;
 
+    IF NOT EXISTS (
+        SELECT FROM information_schema.columns
+        WHERE table_name = 'users' AND column_name = 'role'
+            AND is_nullable = 'NO' AND column_default LIKE '''technician''%'
+    ) THEN
+        RAISE EXCEPTION 'users.role must be required and default to technician';
+    END IF;
+
     IF NOT EXISTS (SELECT FROM schema_migrations WHERE migration = '001_bidachat_schema') THEN
         RAISE EXCEPTION 'The consolidated schema version was not recorded';
     END IF;
@@ -48,6 +56,18 @@ VALUES (
     'researcher@example.org',
     'test-hash'
 );
+
+DO $$
+BEGIN
+    BEGIN
+        UPDATE users SET role = 'owner'
+        WHERE id = '00000000-0000-0000-0000-000000000001';
+        RAISE EXCEPTION 'An unknown account role was accepted';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+END
+$$;
 
 INSERT INTO auth_sessions (id, user_id, family_id, refresh_token_hash, expires_at)
 VALUES (

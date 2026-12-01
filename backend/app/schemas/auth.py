@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -12,3 +13,4 @@ class SessionResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_at: datetime
+    role: Literal["administrator", "technician"]

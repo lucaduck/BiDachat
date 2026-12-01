@@ -519,7 +519,7 @@
 }
 
 .administrator-create {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 11rem) auto;
 }
 
 .administrator-list {
@@ -545,7 +545,7 @@
 }
 
 .administrator-actions {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
 }
 
 @media (max-width: 760px) {

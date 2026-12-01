@@ -16,13 +16,14 @@ import {
   logout as logoutRequest,
   refreshSession,
 } from "@/services/auth-service";
-import type { LoginRequest, SessionResponse } from "@/types/api";
+import type { AccountRole, LoginRequest, SessionResponse } from "@/types/api";
 
 const LEGACY_SESSION_STORAGE_KEY = "bidachat-session";
 const SESSION_CHANNEL = "bidachat-auth";
 
 type SessionContextValue = {
   token: string | null;
+  role: AccountRole | null;
   isAuthenticated: boolean;
   isRestoring: boolean;
   sessionExpired: boolean;
@@ -35,6 +36,7 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function SessionProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [token, setToken] = useState<string | null>(null);
+  const [role, setRole] = useState<AccountRole | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(true);
   const tokenRef = useRef<string | null>(null);
@@ -44,6 +46,7 @@ export function SessionProvider({ children }: Readonly<{ children: ReactNode }>)
   const applySession = useCallback((session: SessionResponse) => {
     tokenRef.current = session.access_token;
     setToken(session.access_token);
+    setRole(session.role);
     setExpiresAt(session.expires_at);
     setSessionExpired(false);
   }, []);
@@ -51,6 +54,7 @@ export function SessionProvider({ children }: Readonly<{ children: ReactNode }>)
   const clearSession = useCallback((expired = false) => {
     tokenRef.current = null;
     setToken(null);
+    setRole(null);
     setExpiresAt(null);
     setSessionExpired(expired);
   }, []);
@@ -127,6 +131,7 @@ export function SessionProvider({ children }: Readonly<{ children: ReactNode }>)
   const value = useMemo<SessionContextValue>(
     () => ({
       token,
+      role,
       isAuthenticated: token !== null,
       isRestoring,
       sessionExpired,
@@ -140,7 +145,7 @@ export function SessionProvider({ children }: Readonly<{ children: ReactNode }>)
         if (error instanceof ApiError && error.status === 401) clearSession(true);
       },
     }),
-    [applySession, clearSession, isRestoring, logout, sessionExpired, token],
+    [applySession, clearSession, isRestoring, logout, role, sessionExpired, token],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

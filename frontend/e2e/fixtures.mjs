@@ -97,7 +97,7 @@ export const satisfaction = (id) => ({
 });
 export async function prepare(
   page,
-  { theme = "light", empty = false, authenticated = true } = {},
+  { theme = "light", empty = false, authenticated = true, role = "administrator" } = {},
 ) {
   await page.addInitScript(
     ({ theme }) => {
@@ -117,6 +117,7 @@ export async function prepare(
       {
         id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         email: "qa@example.test",
+        role: "administrator",
         is_active: true,
         created_by: null,
         created_at: "2026-10-01T12:00:00Z",
@@ -136,12 +137,14 @@ export async function prepare(
         access_token: "isolated-qa-fixture",
         token_type: "bearer",
         expires_at: new Date(Date.now() + 3600000).toISOString(),
+        role,
       };
     } else if (path === "/auth/login")
       body = {
         access_token: "isolated-qa-fixture",
         token_type: "bearer",
         expires_at: new Date(Date.now() + 3600000).toISOString(),
+        role,
       };
     else if (path === "/auth/logout") return route.fulfill({ status: 204 });
     else if (path === "/llm-models")
@@ -183,6 +186,7 @@ export async function prepare(
           ...state.users[0],
           id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
           email: payload.email,
+          role: payload.role ?? "technician",
           created_by: state.users[0].id,
         };
         state.users.push(body);

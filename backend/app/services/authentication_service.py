@@ -24,6 +24,7 @@ class IssuedSession:
     refresh_token: str
     refresh_expires_at: datetime
     family_id: UUID
+    role: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,6 +210,7 @@ class AuthenticationService:
             refresh_token=refresh_token,
             refresh_expires_at=refresh_expires_at,
             family_id=family_id,
+            role=user.role,
         )
 
 

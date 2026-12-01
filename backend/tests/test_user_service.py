@@ -10,10 +10,11 @@ from app.core.config import Settings
 from app.core.security import hash_password
 from app.database.session import Database
 from app.models import User
+from app.models.user import ADMINISTRATOR, TECHNICIAN
 from app.services.authentication_service import AuthenticationService
 from app.services.user_service import (
     DuplicateUserEmailError,
-    LastActiveUserError,
+    LastActiveAdministratorError,
     UserService,
 )
 
@@ -21,7 +22,7 @@ JWT_SECRET = "users-jwt-secret-with-at-least-thirty-two-characters"
 
 
 @pytest.mark.integration
-def test_multiple_administrators_authority_and_last_active_protection():
+def test_profiles_and_last_active_administrator_protection():
     settings = Settings(jwt_secret_key=JWT_SECRET)
     if settings.database_url is None:
         pytest.skip("DATABASE_URL is not configured")
@@ -44,6 +45,7 @@ async def _exercise_users(settings: Settings) -> None:
                     id=creator_id,
                     email=f"creator-{creator_id}@bidachat.test",
                     password_hash=hash_password("creator password"),
+                    role=ADMINISTRATOR,
                 )
             )
             await session.commit()
@@ -54,16 +56,19 @@ async def _exercise_users(settings: Settings) -> None:
                 email=f"ADMIN-{creator_id}@BIDACHAT.TEST",
                 password="new password",
                 created_by=creator_id,
+                role=TECHNICIAN,
             )
             created_id = created.id
             assert created.email == f"admin-{creator_id}@bidachat.test"
             assert created.created_by == creator_id
+            assert created.role == TECHNICIAN
             with pytest.raises(DuplicateUserEmailError):
                 await service.create_user(
                     session,
                     email=created.email,
                     password="other password",
                     created_by=creator_id,
+                    role=TECHNICIAN,
                 )
             await session.commit()
 
@@ -80,7 +85,7 @@ async def _exercise_users(settings: Settings) -> None:
             await session.execute(
                 update(User).where(User.id != creator_id).values(is_active=False)
             )
-            with pytest.raises(LastActiveUserError):
+            with pytest.raises(LastActiveAdministratorError):
                 await service.update_user(
                     session,
                     user_id=creator_id,
@@ -88,8 +93,30 @@ async def _exercise_users(settings: Settings) -> None:
                     now=now,
                 )
             await session.rollback()
+
+        async with database.session() as session:
+            await session.execute(
+                update(User).where(User.id != creator_id).values(is_active=False)
+            )
+            with pytest.raises(LastActiveAdministratorError):
+                await service.update_user(
+                    session, user_id=creator_id, role=TECHNICIAN, now=now
+                )
+            await session.rollback()
+
+        async with database.session() as session:
+            # With a second active administrator the first may become technician.
+            await service.update_user(
+                session, user_id=created_id, is_active=True, role=ADMINISTRATOR, now=now
+            )
+            demoted = await service.update_user(
+                session, user_id=creator_id, role=TECHNICIAN, now=now
+            )
+            assert demoted.role == TECHNICIAN
+            await session.rollback()
             creator = await session.get(User, creator_id)
             assert creator is not None and creator.is_active
+            assert creator.role == ADMINISTRATOR
     finally:
         async with database.session() as session:
             for user_id in (created_id, creator_id):

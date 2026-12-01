@@ -106,6 +106,7 @@ def _session_response(issued: IssuedSession) -> SessionResponse:
     return SessionResponse(
         access_token=issued.access_token,
         expires_at=issued.access_expires_at,
+        role=issued.role,
     )
 
 

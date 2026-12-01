@@ -9,6 +9,7 @@ from app.core.security import hash_password
 from app.database.session import Database
 from app.llm.provider import LlmProvider
 from app.models import LlmModel, User
+from app.models.user import ADMINISTRATOR
 
 
 async def bootstrap() -> None:
@@ -93,6 +94,7 @@ async def bootstrap() -> None:
                         id=uuid4(),
                         email=email,
                         password_hash=hash_password(password),
+                        role=ADMINISTRATOR,
                     )
                 )
             await session.commit()

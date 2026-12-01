@@ -19,7 +19,7 @@ Al arrancar, `app.bootstrap` registra los modelos configurados y crea la primera
 
 El catálogo completo está en [Rutas de la API](../docs/api-routes.md), y la sesión JWT en la [guía de autenticación](../docs/authentication.md). Lo esencial:
 
-- **Administrativas:** exigen `Authorization: Bearer <JWT>`. El JWT dura `JWT_ACCESS_TTL_MINUTES` y se renueva con la cookie `HttpOnly` de `/auth/refresh`.
+- **Administrativas:** exigen `Authorization: Bearer <JWT>`. El JWT dura `JWT_ACCESS_TTL_MINUTES` y se renueva con la cookie `HttpOnly` de `/auth/refresh`. Las de `/users` exigen además el perfil de administrador (`require_administrator`); un técnico recibe 403.
 - **Consulta pública** `POST /api/v1/chatbots/{chatbot_id}/queries`:
   - Recibe `question`, opcionalmente `image_base64` + `image_mime_type`, `page_context`, `conversation_id` e `identity_token`.
   - Exige un `Origin` incluido en `WIDGET_ALLOWED_ORIGINS` y admite 10 solicitudes por minuto por cliente.

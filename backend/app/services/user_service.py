@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_password
 from app.models import User
+from app.models.user import ADMINISTRATOR
 from app.services.authentication_service import AuthenticationService
 
 
@@ -17,8 +18,8 @@ class DuplicateUserEmailError(ValueError):
     pass
 
 
-class LastActiveUserError(ValueError):
-    pass
+class LastActiveAdministratorError(ValueError):
+    """The change would leave no active administrator (RF-42)."""
 
 
 class UserService:
@@ -44,6 +45,7 @@ class UserService:
         email: str,
         password: str,
         created_by: UUID,
+        role: str,
     ) -> User:
         normalized_email = email.strip().lower()
         if await session.scalar(select(User.id).where(User.email == normalized_email)):
@@ -53,6 +55,7 @@ class UserService:
             email=normalized_email,
             password_hash=hash_password(password),
             created_by=created_by,
+            role=role,
         )
         session.add(user)
         await session.flush()
@@ -66,6 +69,7 @@ class UserService:
         email: str | None = None,
         password: str | None = None,
         is_active: bool | None = None,
+        role: str | None = None,
         now: datetime | None = None,
     ) -> User:
         current_time = now or datetime.now(UTC)
@@ -91,19 +95,28 @@ class UserService:
         if password is not None:
             user.password_hash = hash_password(password)
 
-        if is_active is not None and is_active != user.is_active:
-            if not is_active:
-                active_ids = list(
-                    await session.scalars(
-                        select(User.id)
-                        .where(User.is_active.is_(True))
-                        .with_for_update()
-                    )
+        deactivating = is_active is False and user.is_active
+        demoting = (
+            role is not None and role != ADMINISTRATOR and user.role == ADMINISTRATOR
+        )
+        if (deactivating or demoting) and user.is_active and user.role == ADMINISTRATOR:
+            active_administrators = list(
+                await session.scalars(
+                    select(User.id)
+                    .where(User.is_active.is_(True), User.role == ADMINISTRATOR)
+                    .with_for_update()
                 )
-                if len(active_ids) <= 1:
-                    raise LastActiveUserError
-                revoke_sessions = True
+            )
+            if len(active_administrators) <= 1:
+                raise LastActiveAdministratorError
+
+        if is_active is not None and is_active != user.is_active:
+            revoke_sessions = revoke_sessions or not is_active
             user.is_active = is_active
+
+        if role is not None and role != user.role:
+            user.role = role
+            revoke_sessions = True
 
         user.updated_at = current_time
         if revoke_sessions:

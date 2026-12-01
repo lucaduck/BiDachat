@@ -7,14 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import (
     CurrentSession,
-    get_current_session,
     get_database_session,
+    require_administrator,
 )
 from app.schemas.user import UserCreate, UserResponse, UserUpdate
 from app.services.authentication_service import AuthenticationService
 from app.services.user_service import (
     DuplicateUserEmailError,
-    LastActiveUserError,
+    LastActiveAdministratorError,
     UserNotFoundError,
     UserService,
 )
@@ -29,7 +29,7 @@ def _service(request: Request) -> UserService:
 @router.get("", response_model=list[UserResponse])
 async def list_users(
     request: Request,
-    _: Annotated[CurrentSession, Depends(get_current_session)],
+    _: Annotated[CurrentSession, Depends(require_administrator)],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> list[UserResponse]:
     users = await _service(request).list_users(session)
@@ -40,7 +40,7 @@ async def list_users(
 async def create_user(
     payload: UserCreate,
     request: Request,
-    current: Annotated[CurrentSession, Depends(get_current_session)],
+    current: Annotated[CurrentSession, Depends(require_administrator)],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> UserResponse:
     try:
@@ -48,6 +48,7 @@ async def create_user(
             session,
             email=payload.email,
             password=payload.password,
+            role=payload.role,
             created_by=current.user.id,
         )
         await session.commit()
@@ -61,7 +62,7 @@ async def create_user(
 async def get_user(
     user_id: UUID,
     request: Request,
-    _: Annotated[CurrentSession, Depends(get_current_session)],
+    _: Annotated[CurrentSession, Depends(require_administrator)],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> UserResponse:
     try:
@@ -76,7 +77,7 @@ async def update_user(
     user_id: UUID,
     payload: UserUpdate,
     request: Request,
-    _: Annotated[CurrentSession, Depends(get_current_session)],
+    _: Annotated[CurrentSession, Depends(require_administrator)],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> UserResponse:
     try:
@@ -86,17 +87,18 @@ async def update_user(
             email=payload.email,
             password=payload.password,
             is_active=payload.is_active,
+            role=payload.role,
         )
         await session.commit()
         await session.refresh(user)
     except UserNotFoundError:
         await session.rollback()
         raise _not_found() from None
-    except LastActiveUserError:
+    except LastActiveAdministratorError:
         await session.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="No se puede desactivar la última cuenta activa.",
+            detail="Debe quedar al menos un administrador activo.",
         ) from None
     except (DuplicateUserEmailError, IntegrityError):
         await session.rollback()

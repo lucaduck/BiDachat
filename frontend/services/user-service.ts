@@ -1,5 +1,5 @@
 import { request } from "@/services/api-client";
-import type { Administrator } from "@/types/api";
+import type { AccountRole, Administrator } from "@/types/api";
 
 export function listAdministrators(token: string) {
   return request<Administrator[]>("/users", { token });
@@ -7,7 +7,7 @@ export function listAdministrators(token: string) {
 
 export function createAdministrator(
   token: string,
-  payload: { email: string; password: string },
+  payload: { email: string; password: string; role: AccountRole },
 ) {
   return request<Administrator>("/users", {
     method: "POST",
@@ -19,7 +19,12 @@ export function createAdministrator(
 export function updateAdministrator(
   token: string,
   userId: string,
-  payload: { email?: string; password?: string; is_active?: boolean },
+  payload: {
+    email?: string;
+    password?: string;
+    is_active?: boolean;
+    role?: AccountRole;
+  },
 ) {
   return request<Administrator>(`/users/${userId}`, {
     method: "PUT",

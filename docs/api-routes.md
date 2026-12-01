@@ -8,7 +8,8 @@ que consumen el panel administrativo y el widget.
 
 Las rutas administrativas requieren `Authorization: Bearer <JWT>`. El JWT de
 acceso se obtiene con login o renovación y se mantiene solo en memoria. El
-refresh token viaja en una cookie `HttpOnly` de mismo origen. Las rutas públicas de conversación
+refresh token viaja en una cookie `HttpOnly` de mismo origen. Las rutas de cuentas (`/users`)
+solo admiten el perfil de administrador; un técnico recibe 403. Las rutas públicas de conversación
 pertenecen al widget y limitan las solicitudes por cliente. La documentación interactiva
 solo se habilita en desarrollo y pruebas; en producción se desactiva junto con
 el documento OpenAPI.
@@ -19,10 +20,10 @@ el documento OpenAPI.
 | `POST /api/v1/auth/login`                                               | Público                                              | Valida credenciales, devuelve un JWT corto y establece la cookie de renovación.                                                                                          |
 | `POST /api/v1/auth/refresh`                                             | Cookie, mismo origen                                 | Rota el refresh token y devuelve otro JWT de acceso.                                                                                                                     |
 | `POST /api/v1/auth/logout`                                              | Administrativo, mismo origen                         | Revoca la familia de sesión actual y elimina la cookie.                                                                                                                  |
-| `GET /api/v1/users`                                                     | Administrativo                                       | Lista cuentas sin hashes ni tokens.                                                                                                                                      |
-| `POST /api/v1/users`                                                    | Administrativo                                       | Crea otra cuenta administrativa equivalente.                                                                                                                             |
-| `GET /api/v1/users/{user_id}`                                           | Administrativo                                       | Consulta los datos públicos de una cuenta.                                                                                                                               |
-| `PUT /api/v1/users/{user_id}`                                           | Administrativo                                       | Actualiza correo, estado o contraseña; protege la última cuenta activa.                                                                                                  |
+| `GET /api/v1/users`                                                     | Solo administrador                                   | Lista cuentas, con su perfil, sin hashes ni tokens.                                                                                                                      |
+| `POST /api/v1/users`                                                    | Solo administrador                                   | Crea una cuenta con perfil `technician` (por defecto) o `administrator`.                                                                                                 |
+| `GET /api/v1/users/{user_id}`                                           | Solo administrador                                   | Consulta los datos públicos de una cuenta.                                                                                                                               |
+| `PUT /api/v1/users/{user_id}`                                           | Solo administrador                                   | Actualiza correo, estado, perfil o contraseña; protege al último administrador activo.                                                                                   |
 | `GET /api/v1/settings`                                                  | Administrativo                                       | Consulta proveedores y límites configurados, sin revelar claves.                                                                                                         |
 | `GET /api/v1/llm-models`                                                | Administrativo                                       | Lista los modelos que pueden asignarse a un chatbot.                                                                                                                     |
 | `GET /api/v1/chatbots`                                                  | Administrativo                                       | Lista los chatbots.                                                                                                                                                      |

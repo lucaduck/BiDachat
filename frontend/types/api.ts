@@ -1,12 +1,15 @@
 export type LoginRequest = { email: string; password: string };
+export type AccountRole = "administrator" | "technician";
 export type SessionResponse = {
   access_token: string;
   token_type: "bearer";
   expires_at: string;
+  role: AccountRole;
 };
 export type Administrator = {
   id: string;
   email: string;
+  role: AccountRole;
   is_active: boolean;
   created_by: string | null;
   created_at: string;

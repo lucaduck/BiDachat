@@ -508,6 +508,23 @@ BEGIN
 END
 $$;
 
+-- Account profile (RF-40 to RF-42, RS-15): administrators manage accounts,
+-- technicians do everything else. Accounts created before the profile
+-- existed become administrators; new rows default to the least privileged.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role text;
+UPDATE users SET role = 'administrator' WHERE role IS NULL;
+ALTER TABLE users ALTER COLUMN role SET DEFAULT 'technician';
+ALTER TABLE users ALTER COLUMN role SET NOT NULL;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'users'::regclass
+        AND conname = 'users_role_check') THEN
+        ALTER TABLE users ADD CONSTRAINT users_role_check
+            CHECK (role IN ('administrator', 'technician'));
+    END IF;
+END
+$$;
+
 INSERT INTO schema_migrations (migration) VALUES ('001_bidachat_schema')
 ON CONFLICT (migration) DO NOTHING;
 \endif

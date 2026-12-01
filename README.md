@@ -48,8 +48,8 @@ Todos los puertos publicados escuchan solo en `127.0.0.1`.
 `/api/v1/health` comprueba que la API responde, no la base de datos.
 
 El panel utiliza JWT de acceso corto solo en memoria y un refresh token
-rotatorio en cookie `HttpOnly`. La sección Configuración permite crear y
-administrar otras cuentas equivalentes. Consulta la
+rotatorio en cookie `HttpOnly`. Hay dos perfiles: **técnico**, que usa todo el
+panel, y **administrador**, que además gestiona cuentas en Configuración. Consulta la
 [guía de autenticación](docs/authentication.md) antes de desplegar o rotar secretos.
 
 El modelo inicial `qwen3:1.7b` responde consultas de texto. Las **imágenes como fuentes de conocimiento** requieren configurar `VISION_PROVIDER` y un modelo visual compatible en `VISION_MODEL` (Ollama, Gemini, OpenAI, OpenRouter o Vertex); la imagen adjunta en una conversación también requiere que el modelo de respuesta seleccionado admita visión. Consulta [Ollama local](docs/ai-providers.md) antes de probar esos casos.

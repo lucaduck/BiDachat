@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.session import Database
 from app.models import User
+from app.models.user import ADMINISTRATOR
 from app.services.authentication_service import AuthenticationService
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -60,6 +61,22 @@ async def get_current_session(
         token=token,
         family_id=authenticated.family_id,
     )
+
+
+async def require_administrator(
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+) -> CurrentSession:
+    """Account management is for administrators only (RS-15).
+
+    The role comes from the user row loaded for this request, so a change of
+    profile applies immediately, whatever the panel shows.
+    """
+    if current.user.role != ADMINISTRATOR:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Esta acción requiere una cuenta de administrador.",
+        )
+    return current
 
 
 def _unauthorized_error() -> HTTPException:

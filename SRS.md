@@ -56,7 +56,7 @@ BIDACHAT deberá incluir:
 
 ## 3. Usuarios del sistema
 
-### 3.1 Investigador / Administrador
+### 3.1 Investigador técnico
 
 Usuario autorizado del grupo BI-DATA que accede a la aplicación web de administración.
 
@@ -70,7 +70,13 @@ Podrá:
 - obtener el mecanismo de integración de un chatbot;
 - consultar métricas de uso.
 
-### 3.2 Usuario final del chatbot
+No podrá consultar ni gestionar las cuentas de acceso al panel.
+
+### 3.2 Investigador administrador
+
+Tiene todos los permisos del técnico y, además, gestiona las cuentas de acceso: crea cuentas con perfil técnico o administrador, las activa o desactiva, cambia su perfil y reemplaza su contraseña. Aprobado el 2026-12-01.
+
+### 3.3 Usuario final del chatbot
 
 Persona que utiliza un chatbot integrado en un dashboard.
 
@@ -123,12 +129,12 @@ Esta normalización deberá reflejarse posteriormente en la fuente de Notion si 
 | **RF-01** | El sistema deberá permitir que un investigador autorizado inicie sesión en la aplicación web. |
 | **RF-02** | El sistema deberá restringir las funciones administrativas a usuarios autorizados. |
 | **RF-03** | El sistema deberá permitir al usuario autenticado cerrar su sesión. |
-| **RF-40** | El sistema deberá admitir múltiples cuentas administrativas activas con los mismos permisos y correos normalizados únicos. |
-| **RF-41** | Una cuenta administrativa activa deberá poder listar, consultar, crear, activar, desactivar y reemplazar la contraseña de otras cuentas sin recibir hashes ni tokens. |
-| **RF-42** | El sistema deberá impedir que una actualización desactive la última cuenta administrativa activa. |
+| **RF-40** | El sistema deberá admitir múltiples cuentas activas con correos normalizados únicos y uno de dos perfiles: administrador o técnico. Ambos perfiles tendrán los mismos permisos sobre chatbots, documentos, integración, métricas y configuración. Modificado el 2026-12-01. |
+| **RF-41** | Solo una cuenta de administrador activa deberá poder listar, consultar, crear (con perfil técnico o administrador), activar, desactivar, cambiar el perfil y reemplazar la contraseña de otras cuentas, sin recibir hashes ni tokens. Modificado el 2026-12-01. |
+| **RF-42** | El sistema deberá impedir que una actualización desactive la última cuenta de administrador activa o la cambie a técnico. Modificado el 2026-12-01. |
 | **RF-43** | El inicio de sesión deberá emitir un JWT de acceso de corta duración y un refresh token rotatorio almacenado en una cookie protegida. |
 | **RF-44** | El sistema deberá permitir renovar una sesión válida, detectar la reutilización de refresh tokens y revocar la familia comprometida. |
-| **RF-45** | Cerrar sesión, desactivar una cuenta o reemplazar su contraseña deberá revocar inmediatamente las sesiones correspondientes. |
+| **RF-45** | Cerrar sesión, desactivar una cuenta, reemplazar su contraseña o cambiar su perfil deberá revocar inmediatamente las sesiones correspondientes. |
 
 ## 5.2 Gestión y configuración de chatbots
 
@@ -294,6 +300,7 @@ Aprobados por el usuario el 2026-11-30. Se miden con el procedimiento de la secc
 | **RS-12** | El JWT de acceso deberá mantenerse únicamente en memoria del frontend; ningún token de acceso o renovación podrá guardarse en `localStorage` ni `sessionStorage`. |
 | **RS-13** | Los refresh tokens deberán ser opacos, de alta entropía, almacenarse únicamente mediante su hash y viajar en una cookie `HttpOnly`, `SameSite=Strict` y `Secure` en producción. |
 | **RS-14** | La renovación y el cierre de sesión deberán aceptar únicamente solicitudes del mismo origen y devolver errores genéricos ante credenciales o tokens inválidos. |
+| **RS-15** | La API deberá comprobar en PostgreSQL, en cada solicitud, que la cuenta tiene perfil de administrador antes de cualquier operación sobre cuentas, y responder 403 a una cuenta técnica aunque el panel oculte esas opciones. Aprobado el 2026-12-01. |
 
 ---
 
@@ -303,7 +310,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-01 — Autenticar investigador
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Permitir el acceso seguro al panel administrativo y el cierre de sesión.
 
@@ -339,29 +346,31 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-09 — Gestionar cuentas administrativas
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador administrador
 
 **Objetivo:** Mantener varias cuentas autorizadas sin perder continuidad administrativa.
 
 **Flujo principal:**
 
 1. El administrador consulta las cuentas registradas.
-2. Crea una cuenta con correo único y contraseña válida, o actualiza una cuenta existente.
+2. Crea una cuenta con correo único, contraseña válida y perfil técnico o administrador, o actualiza una cuenta existente.
 3. El sistema registra al creador, conserva únicamente el hash de contraseña y devuelve datos públicos.
-4. Si cambia la contraseña o desactiva una cuenta, el sistema revoca todas sus sesiones.
+4. Si cambia la contraseña o el perfil, o desactiva una cuenta, el sistema revoca todas sus sesiones.
 
-**Requisitos relacionados:** `RF-40`, `RF-41`, `RF-42`, `RF-45`, `RS-02`, `RS-04`, `RS-05`.
+**Requisitos relacionados:** `RF-40`, `RF-41`, `RF-42`, `RF-45`, `RS-02`, `RS-04`, `RS-05`, `RS-15`.
 
 ### Criterios de aceptación
 
-- **CA-UC09-01:** Dada una cuenta activa, cuando crea otra con datos válidos, entonces la nueva cuenta puede iniciar sesión con los mismos permisos administrativos.
+- **CA-UC09-01:** Dado un administrador activo, cuando crea otra cuenta con datos válidos y un perfil, entonces la nueva cuenta puede iniciar sesión con los permisos de ese perfil.
 - **CA-UC09-02:** Dado un correo duplicado o datos inválidos, cuando se intenta crear o actualizar una cuenta, entonces la API rechaza la operación sin exponer hashes.
-- **CA-UC09-03:** Dadas al menos dos cuentas activas, cuando se desactiva una, entonces se revocan sus sesiones y permanece otra cuenta activa.
-- **CA-UC09-04:** Dada una única cuenta activa, cuando se intenta desactivarla, entonces el sistema conserva su estado y devuelve un conflicto controlado.
+- **CA-UC09-03:** Dadas al menos dos cuentas de administrador activas, cuando se desactiva una, entonces se revocan sus sesiones y permanece otra cuenta de administrador activa.
+- **CA-UC09-04:** Dada una única cuenta de administrador activa, cuando se intenta desactivarla o cambiarla a técnico, entonces el sistema conserva su estado y devuelve un conflicto controlado.
+- **CA-UC09-05:** Dada una cuenta técnica autenticada, cuando intenta consultar o gestionar cuentas mediante la API, entonces recibe 403; el panel no le muestra la sección de cuentas y sí el resto de funciones.
+- **CA-UC09-06:** Dada una cuenta con sesión abierta, cuando un administrador cambia su perfil, entonces sus sesiones se revocan y el nuevo perfil se aplica al volver a iniciar sesión.
 
 ## UC-02 — Gestionar chatbots
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Crear, consultar, editar y eliminar chatbots.
 
@@ -389,7 +398,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-03 — Configurar chatbot
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Definir la configuración necesaria para el comportamiento de un chatbot.
 
@@ -422,7 +431,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-04 — Gestionar documentos y conocimiento RAG
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Incorporar documentos a la base de conocimiento de un chatbot y permitir su recuperación semántica.
 
@@ -459,7 +468,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-05 — Integrar chatbot en un dashboard
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Obtener el mecanismo necesario para utilizar un chatbot desde un dashboard.
 
@@ -568,7 +577,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-08 — Consultar métricas de uso
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Consultar las métricas básicas registradas por BIDACHAT.
 
@@ -604,7 +613,8 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 | Caso de uso | Requisitos funcionales principales |
 |---|---|
-| **UC-01** Autenticar investigador | RF-01, RF-02, RF-03 |
+| **UC-01** Autenticar investigador | RF-01, RF-02, RF-03, RF-43, RF-44, RF-45 |
+| **UC-09** Gestionar cuentas | RF-40, RF-41, RF-42, RF-45 |
 | **UC-02** Gestionar chatbots | RF-04, RF-05, RF-06, RF-07 |
 | **UC-03** Configurar chatbot | RF-08, RF-09, RF-11 |
 | **UC-04** Gestionar documentos y RAG | RF-13, RF-14, RF-15, RF-16, RF-17 |
@@ -675,6 +685,7 @@ Además:
 3. **Criterios de aceptación:** los criterios `CA-*` fueron derivados de los requisitos existentes para volverlos verificables. La fuente de Notion establece que las historias de usuario deben tener criterios de aceptación, pero no contiene todavía estos criterios detallados.
 4. **Umbrales de rendimiento y calidad:** resuelto el 2026-11-30. El usuario aprobó los umbrales RNF-16 a RNF-21 (sección 6.1) para la configuración de referencia con Vertex AI. RF-46 (streaming) y RF-47 (fuentes en la respuesta) se implementaron el 2026-11-30; el backend registra `first_token_ms` y `retrieval_ms` en cada consulta. Falta crear el conjunto de 50 preguntas y ejecutar la evaluación de la sección 6.2.
 5. **Alcance de la versión completa:** las funcionalidades adicionales aprobadas deberán documentarse en una revisión posterior de este SRS.
+6. **Perfil técnico:** aprobado el 2026-12-01. Las cuentas del panel tienen perfil administrador o técnico; solo el administrador gestiona cuentas (RF-40 a RF-42, RF-45, RS-15, UC-09). Las cuentas existentes pasan a administrador.
 
 ---
 

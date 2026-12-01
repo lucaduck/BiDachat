@@ -15,7 +15,7 @@ import { DocumentManagement } from "./document-management";
 import { MetricsPanel } from "./metrics-panel";
 import { SettingsPanel } from "./settings-panel";
 export function AdminWorkspace() {
-  const { token, logout, handleApiError } = useSession();
+  const { token, role, logout, handleApiError } = useSession();
   const { route, navigate, setDirty } = useWorkspaceNavigation();
   const [chatbots, setChatbots] = useState<Chatbot[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -152,7 +152,9 @@ export function AdminWorkspace() {
                 {...common}
                 onManageChatbots={() => navigate({ view: "Chatbots" })}
               />
-              <AdministratorPanel token={token} onApiError={handleApiError} />
+              {role === "administrator" ? (
+                <AdministratorPanel token={token} onApiError={handleApiError} />
+              ) : null}
             </div>
           ) : null}
         </>

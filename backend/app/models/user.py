@@ -7,6 +7,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
 
+ADMINISTRATOR = "administrator"
+TECHNICIAN = "technician"
+
 
 class User(Base):
     __tablename__ = "users"
@@ -19,6 +22,8 @@ class User(Base):
     )
     email: Mapped[str] = mapped_column(Text, nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    # Administrators manage accounts; technicians do everything else (RF-40).
+    role: Mapped[str] = mapped_column(Text, nullable=False, server_default=TECHNICIAN)
     created_by: Mapped[UUID | None] = mapped_column(
         PostgreSQLUUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),

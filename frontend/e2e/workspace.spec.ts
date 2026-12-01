@@ -324,13 +324,16 @@ test("administrator settings create and deactivate equivalent accounts", async (
   page,
 }) => {
   await page.goto("/?view=Configuraci%C3%B3n");
-  await expect(
-    page.getByRole("heading", { name: "Cuentas administrativas" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cuentas de acceso" })).toBeVisible();
   await page.getByLabel("Correo de la nueva cuenta").fill("second@example.test");
   await page.getByLabel("Contraseña inicial").fill("fixture-password");
+  await expect(page.getByLabel("Perfil")).toHaveValue("technician");
   await page.getByRole("button", { name: "Crear cuenta" }).click();
   await expect(page.getByText("second@example.test")).toBeVisible();
+  const created = page.getByText("second@example.test").locator("xpath=ancestor::li");
+  await expect(created.getByText("Técnico · Activa")).toBeVisible();
+  await created.getByRole("button", { name: "Cambiar a administrador" }).click();
+  await expect(created.getByText("Administrador · Activa")).toBeVisible();
   await page
     .getByText("second@example.test")
     .locator("xpath=ancestor::li")
@@ -338,6 +341,17 @@ test("administrator settings create and deactivate equivalent accounts", async (
     .click();
   await expect(page.getByText("Cuenta actualizada", { exact: false })).toBeVisible();
 });
+test("technician uses the panel without the accounts section", async ({ page }) => {
+  await prepare(page, { role: "technician" });
+  await page.goto("/?view=Configuraci%C3%B3n");
+  await expect(
+    page.getByRole("heading", { name: "Proveedores y modelos de lenguaje" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cuentas de acceso" })).toHaveCount(0);
+  await page.goto("/?view=Chatbots");
+  await expect(page.getByText("Asistente operativo").first()).toBeVisible();
+});
+
 test("expired session returns to the same editor after login", async ({ page }) => {
   await page.route("**/api/v1/auth/refresh", (route) => route.fulfill({ status: 401 }));
   await page.goto(edit(ids[1], 2));

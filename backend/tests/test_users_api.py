@@ -9,6 +9,7 @@ from app.core.config import Settings
 from app.core.security import hash_password
 from app.main import create_app
 from app.models import User
+from app.models.user import ADMINISTRATOR
 
 JWT_SECRET = "users-api-secret-with-at-least-thirty-two-characters"
 
@@ -37,6 +38,7 @@ async def _exercise_users_api(settings: Settings) -> None:
                         id=creator_id,
                         email=creator_email,
                         password_hash=hash_password("creator password"),
+                        role=ADMINISTRATOR,
                     )
                 )
                 await session.commit()
@@ -49,6 +51,7 @@ async def _exercise_users_api(settings: Settings) -> None:
                     "/api/v1/auth/login",
                     json={"email": creator_email, "password": "creator password"},
                 )
+                assert login.json()["role"] == "administrator"
                 token = login.json()["access_token"]
                 headers = {"Authorization": f"Bearer {token}"}
 
@@ -65,6 +68,7 @@ async def _exercise_users_api(settings: Settings) -> None:
                 created_id = payload["id"]
                 assert payload["created_by"] == str(creator_id)
                 assert payload["email"] == f"second-{creator_id}@bidachat.test"
+                assert payload["role"] == "technician"
                 assert "password" not in payload
                 assert "password_hash" not in payload
 
@@ -77,6 +81,43 @@ async def _exercise_users_api(settings: Settings) -> None:
                 listed = await client.get("/api/v1/users", headers=headers)
                 assert listed.status_code == 200
                 assert any(item["id"] == created_id for item in listed.json())
+
+                # A technician uses the panel but cannot manage accounts (RS-15).
+                technician_login = await client.post(
+                    "/api/v1/auth/login",
+                    json={"email": payload["email"], "password": "second password"},
+                )
+                assert technician_login.json()["role"] == "technician"
+                technician = {
+                    "Authorization": f"Bearer {technician_login.json()['access_token']}"
+                }
+                assert (
+                    await client.get("/api/v1/chatbots", headers=technician)
+                ).status_code == 200
+                for method, path in (
+                    ("GET", "/api/v1/users"),
+                    ("GET", f"/api/v1/users/{creator_id}"),
+                    ("POST", "/api/v1/users"),
+                    ("PUT", f"/api/v1/users/{creator_id}"),
+                ):
+                    denied = await client.request(
+                        method,
+                        path,
+                        headers=technician,
+                        json={"email": "x@bidachat.test", "password": "x"},
+                    )
+                    assert denied.status_code == 403, (method, path)
+
+                # Changing the profile revokes the sessions of that account.
+                promoted = await client.put(
+                    f"/api/v1/users/{created_id}",
+                    headers=headers,
+                    json={"role": "administrator"},
+                )
+                assert promoted.status_code == 200
+                assert promoted.json()["role"] == "administrator"
+                revoked = await client.get("/api/v1/chatbots", headers=technician)
+                assert revoked.status_code == 401
 
                 updated = await client.put(
                     f"/api/v1/users/{created_id}",

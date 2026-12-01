@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { InputField } from "@/components/ui/field";
+import { InputField, SelectField } from "@/components/ui/field";
 import { Alert, LoadingState } from "@/components/ui/status";
 import { ApiError } from "@/services/api-client";
 import {
@@ -10,7 +10,12 @@ import {
   listAdministrators,
   updateAdministrator,
 } from "@/services/user-service";
-import type { Administrator } from "@/types/api";
+import type { AccountRole, Administrator } from "@/types/api";
+
+const ROLE_LABELS: Record<AccountRole, string> = {
+  administrator: "Administrador",
+  technician: "Técnico",
+};
 
 export function AdministratorPanel({
   token,
@@ -19,6 +24,7 @@ export function AdministratorPanel({
   const [users, setUsers] = useState<Administrator[]>([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<AccountRole>("technician");
   const [passwords, setPasswords] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -36,7 +42,7 @@ export function AdministratorPanel({
       .catch((requestError) => {
         if (!active) return;
         onApiError(requestError);
-        setError("No se pudieron cargar las cuentas administrativas.");
+        setError("No se pudieron cargar las cuentas de acceso.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -51,11 +57,12 @@ export function AdministratorPanel({
     setSaving(true);
     setError(null);
     try {
-      const created = await createAdministrator(token, { email, password });
+      const created = await createAdministrator(token, { email, password, role });
       setUsers((current) => [...current, created]);
       setEmail("");
       setPassword("");
-      setNotice("Cuenta administrativa creada.");
+      setRole("technician");
+      setNotice(`Cuenta de ${ROLE_LABELS[created.role].toLowerCase()} creada.`);
     } catch (requestError) {
       onApiError(requestError);
       setError(
@@ -70,7 +77,7 @@ export function AdministratorPanel({
 
   async function update(
     user: Administrator,
-    payload: { password?: string; is_active?: boolean },
+    payload: { password?: string; is_active?: boolean; role?: AccountRole },
   ) {
     setError(null);
     setNotice(null);
@@ -85,7 +92,7 @@ export function AdministratorPanel({
       onApiError(requestError);
       setError(
         requestError instanceof ApiError && requestError.status === 409
-          ? "Debe permanecer al menos una cuenta administrativa activa."
+          ? "Debe quedar al menos un administrador activo."
           : "No se pudo actualizar la cuenta.",
       );
     }
@@ -97,10 +104,11 @@ export function AdministratorPanel({
       aria-labelledby="admins-title"
     >
       <div>
-        <h2 id="admins-title">Cuentas administrativas</h2>
+        <h2 id="admins-title">Cuentas de acceso</h2>
         <p>
-          Todas las cuentas activas tienen los mismos permisos. Las contraseñas no se
-          muestran y cualquier reemplazo revoca las sesiones anteriores.
+          Los técnicos usan todas las funciones del panel salvo esta sección; solo los
+          administradores gestionan cuentas. Las contraseñas no se muestran, y cambiar
+          la contraseña o el perfil de una cuenta cierra sus sesiones.
         </p>
       </div>
       {notice ? <Alert tone="success">{notice}</Alert> : null}
@@ -122,6 +130,15 @@ export function AdministratorPanel({
           onChange={(event) => setPassword(event.target.value)}
           required
         />
+        <SelectField
+          id="administrator-role"
+          label="Perfil"
+          value={role}
+          onChange={(event) => setRole(event.target.value as AccountRole)}
+        >
+          <option value="technician">Técnico</option>
+          <option value="administrator">Administrador</option>
+        </SelectField>
         <Button type="submit" isLoading={saving}>
           Crear cuenta
         </Button>
@@ -133,7 +150,9 @@ export function AdministratorPanel({
             <li key={user.id}>
               <div>
                 <strong>{user.email}</strong>
-                <span>{user.is_active ? "Activa" : "Inactiva"}</span>
+                <span>
+                  {ROLE_LABELS[user.role]} · {user.is_active ? "Activa" : "Inactiva"}
+                </span>
               </div>
               <div className="administrator-actions">
                 <InputField
@@ -160,6 +179,19 @@ export function AdministratorPanel({
                   onClick={() => update(user, { is_active: !user.is_active })}
                 >
                   {user.is_active ? "Desactivar" : "Activar"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    update(user, {
+                      role:
+                        user.role === "administrator" ? "technician" : "administrator",
+                    })
+                  }
+                >
+                  {user.role === "administrator"
+                    ? "Cambiar a técnico"
+                    : "Cambiar a administrador"}
                 </Button>
               </div>
             </li>

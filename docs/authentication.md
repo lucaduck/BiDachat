@@ -1,9 +1,21 @@
 # Autenticación administrativa
 
-BIDACHAT admite varias cuentas administrativas equivalentes. No existen roles ni
-registro público. `ADMIN_EMAIL` y `ADMIN_PASSWORD` aprovisionan la primera cuenta
-solo cuando `users` está vacía; después se administran las cuentas desde
-Configuración o mediante `/api/v1/users`.
+BIDACHAT no tiene registro público. Cada cuenta del panel tiene uno de dos
+perfiles:
+
+| Perfil            | Qué puede hacer                                                                                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Técnico**       | Todo el panel: chatbots, documentos, integración, métricas y configuración de solo lectura                                                                       |
+| **Administrador** | Lo mismo que el técnico y, además, gestionar cuentas: crear técnicos o administradores, activarlas o desactivarlas, cambiar su perfil y reemplazar su contraseña |
+
+`ADMIN_EMAIL` y `ADMIN_PASSWORD` crean la primera cuenta, como administrador,
+solo cuando `users` está vacía. Después, las cuentas se gestionan en
+Configuración → **Cuentas de acceso** o mediante `/api/v1/users`. Una cuenta
+nueva es técnica si no se indica otro perfil.
+
+La API decide los permisos, no el panel: cada petición a `/api/v1/users` lee el
+perfil de la cuenta en PostgreSQL y responde `403` a un técnico (RS-15). No se
+puede desactivar ni pasar a técnico al último administrador activo (RF-42).
 
 ## Sesión
 
@@ -19,7 +31,7 @@ Configuración o mediante `/api/v1/users`.
 
 Cada operación administrativa valida el JWT y comprueba en PostgreSQL que la
 cuenta sigue activa y que la familia conserva una renovación vigente. Cambiar la
-contraseña o desactivar una cuenta revoca todas sus sesiones. La reutilización de
+contraseña o el perfil, o desactivar una cuenta, revoca todas sus sesiones. La reutilización de
 un refresh token sustituido revoca la familia completa.
 
 ## Configuración y operación
