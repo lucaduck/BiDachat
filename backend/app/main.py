@@ -21,6 +21,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        if settings.database_url is not None or settings.app_env == "production":
+            settings.get_jwt_secret_key()
         database = getattr(application.state, "database", None)
         cleanup_task = (
             asyncio.create_task(run_conversation_cleanup(database, settings))

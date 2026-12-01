@@ -13,6 +13,7 @@ from app.models import LlmModel, User
 
 async def bootstrap() -> None:
     settings = get_settings()
+    settings.get_jwt_secret_key()
     if settings.database_url is None:
         raise RuntimeError("DATABASE_URL is required")
     database = Database.from_settings(settings)
@@ -82,24 +83,18 @@ async def bootstrap() -> None:
                 )
                 if existing is None:
                     session.add(LlmModel(id=uuid4(), provider=provider, model=model))
-            email = os.getenv("ADMIN_EMAIL", "").strip().lower()
-            password = os.getenv("ADMIN_PASSWORD", "")
-            if (not email or not password) and await session.scalar(
-                select(User.id).limit(1)
-            ) is None:
-                raise RuntimeError("Configure ADMIN_EMAIL and ADMIN_PASSWORD")
-            if email and password:
-                existing_user = await session.scalar(
-                    select(User).where(User.email == email)
-                )
-                if existing_user is None:
-                    session.add(
-                        User(
-                            id=uuid4(),
-                            email=email,
-                            password_hash=hash_password(password),
-                        )
+            if await session.scalar(select(User.id).limit(1)) is None:
+                email = os.getenv("ADMIN_EMAIL", "").strip().lower()
+                password = os.getenv("ADMIN_PASSWORD", "")
+                if not email or not password:
+                    raise RuntimeError("Configure ADMIN_EMAIL and ADMIN_PASSWORD")
+                session.add(
+                    User(
+                        id=uuid4(),
+                        email=email,
+                        password_hash=hash_password(password),
                     )
+                )
             await session.commit()
     finally:
         await database.dispose()

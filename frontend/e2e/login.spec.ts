@@ -84,3 +84,21 @@ test("login theme persistence, credential errors and return destination", async 
   await expect(page.getByRole("heading", { name: "Mis chatbots" })).toBeVisible();
   await expect(page).toHaveURL(/view=Chatbots/);
 });
+
+test("restores the cookie session without storing credentials in web storage", async ({
+  page,
+}) => {
+  await prepare(page, { authenticated: true });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Resumen operativo" })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        local: localStorage.getItem("bidachat-session"),
+        session: sessionStorage.getItem("bidachat-session"),
+      })),
+    )
+    .toEqual({ local: null, session: null });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Resumen operativo" })).toBeVisible();
+});

@@ -4,6 +4,14 @@ export type SessionResponse = {
   token_type: "bearer";
   expires_at: string;
 };
+export type Administrator = {
+  id: string;
+  email: string;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
 export type Chatbot = {
   id: string;
   name: string;

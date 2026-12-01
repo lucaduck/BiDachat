@@ -131,6 +131,7 @@ def test_bootstrap_registers_openai_model_for_admin_selector(monkeypatch):
         database_url="postgresql+psycopg://user:password@localhost/test",
         openai_api_key="private-test-key",
         openai_model="test-vision-model",
+        jwt_secret_key="bootstrap-test-secret-with-at-least-thirty-two-bytes",
     )
     added = []
 

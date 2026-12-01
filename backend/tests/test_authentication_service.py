@@ -1,20 +1,23 @@
 import asyncio
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 
 from app.core.config import Settings
-from app.core.security import hash_password, hash_session_token
+from app.core.security import hash_password
 from app.database.session import Database
 from app.models import AuthSession, User
 from app.services.authentication_service import AuthenticationService
 
+JWT_SECRET = "integration-jwt-secret-with-at-least-thirty-two-bytes"
+
 
 @pytest.mark.integration
-def test_session_login_revocation_expiration_and_user_deactivation():
-    settings = Settings()
+def test_jwt_login_rotation_reuse_revocation_and_deactivation():
+    settings = Settings(jwt_secret_key=JWT_SECRET)
     if settings.database_url is None:
         pytest.skip("DATABASE_URL is not configured")
 
@@ -25,132 +28,80 @@ def test_session_login_revocation_expiration_and_user_deactivation():
 
 async def _exercise_session_lifecycle(settings: Settings) -> None:
     database = Database.from_settings(settings)
-    service = AuthenticationService()
-    active_user_id = uuid4()
-    inactive_user_id = uuid4()
-    now = datetime.now(UTC)
+    service = AuthenticationService(settings)
+    user_id = uuid4()
+    email = f"jwt-{user_id}@bidachat.test"
     password = "valid integration password"
+    now = datetime.now(UTC)
 
     try:
         async with database.session() as session:
-            session.add_all(
-                [
-                    User(
-                        id=active_user_id,
-                        email=f"active-{active_user_id}@bidachat.test",
-                        password_hash=hash_password(password),
-                    ),
-                    User(
-                        id=inactive_user_id,
-                        email=f"inactive-{inactive_user_id}@bidachat.test",
-                        password_hash=hash_password(password),
-                        is_active=False,
-                    ),
-                ]
-            )
-            await session.commit()
-
-        async with database.session() as session:
-            invalid_login = await service.login(
-                session,
-                email=f"active-{active_user_id}@bidachat.test",
-                password="invalid password",
-                expires_at=now + timedelta(hours=1),
-                now=now,
-            )
-            inactive_login = await service.login(
-                session,
-                email=f"inactive-{inactive_user_id}@bidachat.test",
-                password=password,
-                expires_at=now + timedelta(hours=1),
-                now=now,
-            )
-            assert invalid_login is None
-            assert inactive_login is None
-
-            issued_session = await service.login(
-                session,
-                email=f"active-{active_user_id}@bidachat.test",
-                password=password,
-                expires_at=now + timedelta(hours=1),
-                now=now,
-            )
-            assert issued_session is not None
-            await session.commit()
-
-        async with database.session() as session:
-            assert (
-                await service.authenticate_session(
-                    session,
-                    "unknown-session-token",
-                    now=now,
-                )
-                is None
-            )
-            authenticated_user = await service.authenticate_session(
-                session,
-                issued_session.token,
-                now=now,
-            )
-            assert authenticated_user is not None
-            assert authenticated_user.id == active_user_id
-
-            assert await service.logout(session, issued_session.token, now=now)
-            await session.commit()
-
-        async with database.session() as session:
-            assert (
-                await service.authenticate_session(
-                    session,
-                    issued_session.token,
-                    now=now,
-                )
-                is None
-            )
-
-            expired_token = "expired-integration-session"
             session.add(
-                AuthSession(
-                    user_id=active_user_id,
-                    token_hash=hash_session_token(expired_token),
-                    created_at=now - timedelta(hours=2),
-                    expires_at=now - timedelta(hours=1),
+                User(
+                    id=user_id,
+                    email=email,
+                    password_hash=hash_password(password),
                 )
             )
-            second_session = await service.login(
-                session,
-                email=f"active-{active_user_id}@bidachat.test",
-                password=password,
-                expires_at=now + timedelta(hours=1),
-                now=now,
-            )
-            assert second_session is not None
             await session.commit()
 
         async with database.session() as session:
             assert (
-                await service.authenticate_session(session, expired_token, now=now)
+                await service.login(session, email=email, password="invalid", now=now)
                 is None
             )
-            active_user = await session.get(User, active_user_id)
-            assert active_user is not None
-            active_user.is_active = False
+            issued = await service.login(
+                session, email=email, password=password, now=now
+            )
+            assert issued is not None
+            await session.commit()
+
+        async with database.session() as session:
+            authenticated = await service.authenticate_access_token(
+                session, issued.access_token
+            )
+            assert authenticated is not None
+            assert authenticated.user.id == user_id
+            rotated = await service.refresh(session, issued.refresh_token)
+            assert rotated is not None
+            assert rotated.family_id == issued.family_id
+            assert rotated.refresh_token != issued.refresh_token
+            await session.commit()
+
+        async with database.session() as session:
+            assert await service.refresh(session, issued.refresh_token) is None
+            await session.commit()
+            active = await session.scalar(
+                select(AuthSession).where(
+                    AuthSession.family_id == issued.family_id,
+                    AuthSession.revoked_at.is_(None),
+                )
+            )
+            assert active is None
+            assert (
+                await service.authenticate_access_token(session, rotated.access_token)
+                is None
+            )
+
+        async with database.session() as session:
+            second = await service.login(
+                session, email=email, password=password, now=datetime.now(UTC)
+            )
+            assert second is not None
+            user = await session.get(User, user_id)
+            assert user is not None
+            user.is_active = False
             await session.commit()
 
         async with database.session() as session:
             assert (
-                await service.authenticate_session(
-                    session,
-                    second_session.token,
-                    now=now,
-                )
+                await service.authenticate_access_token(session, second.access_token)
                 is None
             )
     finally:
         async with database.session() as session:
-            for user_id in (active_user_id, inactive_user_id):
-                user = await session.get(User, user_id)
-                if user is not None:
-                    await session.delete(user)
+            user = await session.get(User, user_id)
+            if user is not None:
+                await session.delete(user)
             await session.commit()
         await database.dispose()

@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -17,6 +18,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 class CurrentSession:
     user: User
     token: str
+    family_id: UUID
 
 
 def get_database(request: Request) -> Database:
@@ -37,6 +39,7 @@ async def get_database_session(
 
 
 async def get_current_session(
+    request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
         Depends(bearer_scheme),
@@ -47,10 +50,16 @@ async def get_current_session(
         raise _unauthorized_error()
 
     token = credentials.credentials
-    user = await AuthenticationService().authenticate_session(session, token)
-    if user is None:
+    authenticated = await AuthenticationService(
+        request.app.state.settings
+    ).authenticate_access_token(session, token)
+    if authenticated is None:
         raise _unauthorized_error()
-    return CurrentSession(user=user, token=token)
+    return CurrentSession(
+        user=authenticated.user,
+        token=token,
+        family_id=authenticated.family_id,
+    )
 
 
 def _unauthorized_error() -> HTTPException:

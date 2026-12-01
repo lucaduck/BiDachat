@@ -14,7 +14,9 @@ def test_health_and_api_schema():
         schema = client.get("/api/v1/openapi.json").json()
         assert "/api/v1/health" in schema["paths"]
         assert "/api/v1/auth/login" in schema["paths"]
+        assert "/api/v1/auth/refresh" in schema["paths"]
         assert "/api/v1/auth/logout" in schema["paths"]
+        assert "/api/v1/users" in schema["paths"]
         assert "/api/v1/chatbots" in schema["paths"]
         assert "/api/v1/chatbots/{chatbot_id}" in schema["paths"]
         assert "/api/v1/chatbots/{chatbot_id}/documents" in schema["paths"]
@@ -23,7 +25,13 @@ def test_health_and_api_schema():
 
 
 def test_production_disables_docs_and_debug():
-    application = create_app(Settings(_env_file=None, app_env="production"))
+    application = create_app(
+        Settings(
+            _env_file=None,
+            app_env="production",
+            jwt_secret_key="production-test-secret-with-at-least-32-bytes",
+        )
+    )
     assert application.debug is False
     with TestClient(application) as client:
         assert client.get("/api/v1/health").status_code == 200

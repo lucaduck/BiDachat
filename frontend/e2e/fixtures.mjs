@@ -100,27 +100,29 @@ export async function prepare(
   { theme = "light", empty = false, authenticated = true } = {},
 ) {
   await page.addInitScript(
-    ({ theme, authenticated }) => {
+    ({ theme }) => {
       if (window.top !== window) return;
       if (!sessionStorage.getItem("bidachat-qa-theme-initialized")) {
         localStorage.setItem("bidachat-theme", theme);
         sessionStorage.setItem("bidachat-qa-theme-initialized", "true");
       }
-      if (authenticated)
-        localStorage.setItem(
-          "bidachat-session",
-          JSON.stringify({
-            accessToken: "isolated-qa-fixture",
-            expiresAt: new Date(Date.now() + 3600000).toISOString(),
-          }),
-        );
     },
-    { theme, authenticated },
+    { theme },
   );
   const state = {
     bots: empty ? [] : structuredClone(bots),
     sources: new Map(ids.map((id) => [id, [{ ...source, chatbot_id: id }]])),
     queries: 0,
+    users: [
+      {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        email: "qa@example.test",
+        is_active: true,
+        created_by: null,
+        created_at: "2026-10-01T12:00:00Z",
+        updated_at: "2026-10-01T12:00:00Z",
+      },
+    ],
   };
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request(),
@@ -128,7 +130,14 @@ export async function prepare(
       path = url.pathname.replace("/api/v1", ""),
       method = req.method();
     let body = {};
-    if (path === "/auth/login")
+    if (path === "/auth/refresh") {
+      if (!authenticated) return route.fulfill({ status: 401 });
+      body = {
+        access_token: "isolated-qa-fixture",
+        token_type: "bearer",
+        expires_at: new Date(Date.now() + 3600000).toISOString(),
+      };
+    } else if (path === "/auth/login")
       body = {
         access_token: "isolated-qa-fixture",
         token_type: "bearer",
@@ -167,7 +176,22 @@ export async function prepare(
         session_ttl_minutes: 120,
         widget_allowed_origins: ["http://127.0.0.1:4173"],
       };
-    else if (path === "/documents") body = [source];
+    else if (path === "/users") {
+      if (method === "POST") {
+        const payload = req.postDataJSON();
+        body = {
+          ...state.users[0],
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          email: payload.email,
+          created_by: state.users[0].id,
+        };
+        state.users.push(body);
+      } else body = state.users;
+    } else if (path.startsWith("/users/") && method === "PUT") {
+      const user = state.users.find((item) => path.endsWith(item.id));
+      Object.assign(user, req.postDataJSON());
+      body = user;
+    } else if (path === "/documents") body = [source];
     else if (path === "/chatbots") {
       if (method === "POST") {
         const p = req.postDataJSON();

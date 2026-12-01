@@ -123,6 +123,12 @@ Esta normalización deberá reflejarse posteriormente en la fuente de Notion si 
 | **RF-01** | El sistema deberá permitir que un investigador autorizado inicie sesión en la aplicación web. |
 | **RF-02** | El sistema deberá restringir las funciones administrativas a usuarios autorizados. |
 | **RF-03** | El sistema deberá permitir al usuario autenticado cerrar su sesión. |
+| **RF-40** | El sistema deberá admitir múltiples cuentas administrativas activas con los mismos permisos y correos normalizados únicos. |
+| **RF-41** | Una cuenta administrativa activa deberá poder listar, consultar, crear, activar, desactivar y reemplazar la contraseña de otras cuentas sin recibir hashes ni tokens. |
+| **RF-42** | El sistema deberá impedir que una actualización desactive la última cuenta administrativa activa. |
+| **RF-43** | El inicio de sesión deberá emitir un JWT de acceso de corta duración y un refresh token rotatorio almacenado en una cookie protegida. |
+| **RF-44** | El sistema deberá permitir renovar una sesión válida, detectar la reutilización de refresh tokens y revocar la familia comprometida. |
+| **RF-45** | Cerrar sesión, desactivar una cuenta o reemplazar su contraseña deberá revocar inmediatamente las sesiones correspondientes. |
 
 ## 5.2 Gestión y configuración de chatbots
 
@@ -244,6 +250,10 @@ los datos persistentes y el backend permanecen en infraestructura propia.
 | **RS-08** | Los endpoints públicos utilizados por los chatbots deberán incorporar mecanismos para limitar el uso abusivo o excesivo de solicitudes. |
 | **RS-09** | Los errores enviados al cliente no deberán revelar claves, credenciales, cadenas de conexión, trazas internas ni información sensible de la infraestructura. |
 | **RS-10** | Antes de procesar una consulta pública, la API deberá exigir un único origen incluido explícitamente en `WIDGET_ALLOWED_ORIGINS`, incluido el del panel para la vista previa. Orígenes ausentes, `null`, múltiples o no autorizados serán rechazados antes del acceso a datos y al proveedor. Esta restricción complementa CORS y no constituye autenticación del visitante. |
+| **RS-11** | Los JWT administrativos deberán validar firma, emisor, audiencia, tipo y expiración, además del estado vigente de la cuenta y su familia de sesión en PostgreSQL. |
+| **RS-12** | El JWT de acceso deberá mantenerse únicamente en memoria del frontend; ningún token de acceso o renovación podrá guardarse en `localStorage` ni `sessionStorage`. |
+| **RS-13** | Los refresh tokens deberán ser opacos, de alta entropía, almacenarse únicamente mediante su hash y viajar en una cookie `HttpOnly`, `SameSite=Strict` y `Secure` en producción. |
+| **RS-14** | La renovación y el cierre de sesión deberán aceptar únicamente solicitudes del mismo origen y devolver errores genéricos ante credenciales o tokens inválidos. |
 
 ---
 
@@ -275,7 +285,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 - Si las credenciales no son válidas, el sistema rechaza el acceso.
 - Si un usuario no autenticado intenta acceder a una función administrativa, el sistema deniega el acceso.
 
-**Requisitos relacionados:** `RF-01`, `RF-02`, `RF-03`, `RS-01`, `RS-02`.
+**Requisitos relacionados:** `RF-01`, `RF-02`, `RF-03`, `RF-40` a `RF-45`, `RS-01`, `RS-02`, `RS-11` a `RS-14`.
 
 ### Criterios de aceptación
 
@@ -283,6 +293,31 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 - **CA-UC01-02:** Dadas credenciales inválidas, cuando se intenta iniciar sesión, entonces el sistema deniega el acceso.
 - **CA-UC01-03:** Dado un usuario no autenticado, cuando intenta acceder a una función administrativa, entonces el sistema deniega la operación.
 - **CA-UC01-04:** Dado un investigador autenticado, cuando cierra sesión, entonces deja de tener acceso a las funciones administrativas protegidas.
+- **CA-UC01-05:** Dada una cookie de renovación válida, cuando el panel se recarga, entonces restaura la sesión sin persistir tokens en almacenamiento web.
+- **CA-UC01-06:** Dado un refresh token rotado que se reutiliza, cuando se intenta renovar, entonces el sistema revoca su familia y deniega la solicitud.
+- **CA-UC01-07:** Dada una cuenta desactivada o con contraseña reemplazada, cuando usa un JWT emitido previamente, entonces la API deniega inmediatamente la operación.
+
+## UC-09 — Gestionar cuentas administrativas
+
+**Actor principal:** Investigador / Administrador
+
+**Objetivo:** Mantener varias cuentas autorizadas sin perder continuidad administrativa.
+
+**Flujo principal:**
+
+1. El administrador consulta las cuentas registradas.
+2. Crea una cuenta con correo único y contraseña válida, o actualiza una cuenta existente.
+3. El sistema registra al creador, conserva únicamente el hash de contraseña y devuelve datos públicos.
+4. Si cambia la contraseña o desactiva una cuenta, el sistema revoca todas sus sesiones.
+
+**Requisitos relacionados:** `RF-40`, `RF-41`, `RF-42`, `RF-45`, `RS-02`, `RS-04`, `RS-05`.
+
+### Criterios de aceptación
+
+- **CA-UC09-01:** Dada una cuenta activa, cuando crea otra con datos válidos, entonces la nueva cuenta puede iniciar sesión con los mismos permisos administrativos.
+- **CA-UC09-02:** Dado un correo duplicado o datos inválidos, cuando se intenta crear o actualizar una cuenta, entonces la API rechaza la operación sin exponer hashes.
+- **CA-UC09-03:** Dadas al menos dos cuentas activas, cuando se desactiva una, entonces se revocan sus sesiones y permanece otra cuenta activa.
+- **CA-UC09-04:** Dada una única cuenta activa, cuando se intenta desactivarla, entonces el sistema conserva su estado y devuelve un conflicto controlado.
 
 ## UC-02 — Gestionar chatbots
 

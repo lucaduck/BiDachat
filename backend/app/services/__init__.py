@@ -1,4 +1,5 @@
 from app.services.authentication_service import (
+    AuthenticatedSession,
     AuthenticationService,
     IssuedSession,
 )
@@ -15,6 +16,7 @@ from app.services.rag_knowledge_service import (
 
 __all__ = [
     "AuthenticationService",
+    "AuthenticatedSession",
     "ChatbotDetails",
     "ChatbotService",
     "ChunkInput",

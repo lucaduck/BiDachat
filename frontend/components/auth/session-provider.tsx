@@ -4,30 +4,22 @@ import {
   createContext,
   useCallback,
   useContext,
-  useMemo,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { ApiError } from "@/services/api-client";
+import { ApiError, configureAuthentication } from "@/services/api-client";
 import {
   login as loginRequest,
   logout as logoutRequest,
+  refreshSession,
 } from "@/services/auth-service";
-import type { LoginRequest } from "@/types/api";
-import {
-  getSessionDelay,
-  isSessionExpired,
-  parseStoredSession,
-  type StoredSession,
-} from "@/services/session-utils";
+import type { LoginRequest, SessionResponse } from "@/types/api";
 
-const SESSION_STORAGE_KEY = "bidachat-session";
-
-function removeStoredSession() {
-  window.localStorage.removeItem(SESSION_STORAGE_KEY);
-  window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
-}
+const LEGACY_SESSION_STORAGE_KEY = "bidachat-session";
+const SESSION_CHANNEL = "bidachat-auth";
 
 type SessionContextValue = {
   token: string | null;
@@ -45,92 +37,115 @@ export function SessionProvider({ children }: Readonly<{ children: ReactNode }>)
   const [token, setToken] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(true);
+  const tokenRef = useRef<string | null>(null);
+  const refreshPromise = useRef<Promise<string | null> | null>(null);
+  const channelRef = useRef<BroadcastChannel | null>(null);
 
-  const clearStoredSession = useCallback(() => {
-    removeStoredSession();
+  const applySession = useCallback((session: SessionResponse) => {
+    tokenRef.current = session.access_token;
+    setToken(session.access_token);
+    setExpiresAt(session.expires_at);
+    setSessionExpired(false);
+  }, []);
+
+  const clearSession = useCallback((expired = false) => {
+    tokenRef.current = null;
     setToken(null);
     setExpiresAt(null);
+    setSessionExpired(expired);
   }, []);
 
-  const storeSession = useCallback((session: StoredSession) => {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
-    setToken(session.accessToken);
-    setExpiresAt(session.expiresAt);
-  }, []);
-
-  useEffect(() => {
-    const restoreId = window.setTimeout(() => {
-      const storedSession = parseStoredSession(
-        window.localStorage.getItem(SESSION_STORAGE_KEY) ??
-          window.sessionStorage.getItem(SESSION_STORAGE_KEY),
-      );
-      if (storedSession) storeSession(storedSession);
-      else {
-        if (window.localStorage.getItem(SESSION_STORAGE_KEY)) setSessionExpired(true);
-        removeStoredSession();
+  const refreshAccessToken = useCallback(() => {
+    if (refreshPromise.current) return refreshPromise.current;
+    const performRefresh = async () => {
+      try {
+        const session = await refreshSession();
+        applySession(session);
+        return session.access_token;
+      } catch {
+        clearSession(true);
+        return null;
       }
-      setIsRestoring(false);
-    }, 0);
-    return () => window.clearTimeout(restoreId);
-  }, [storeSession]);
+    };
+    const pending = (
+      "locks" in navigator
+        ? navigator.locks.request("bidachat-auth-refresh", performRefresh)
+        : performRefresh()
+    ).finally(() => {
+      refreshPromise.current = null;
+    });
+    refreshPromise.current = pending;
+    return pending;
+  }, [applySession, clearSession]);
 
   useEffect(() => {
-    function syncSession(event: StorageEvent) {
-      if (event.key !== SESSION_STORAGE_KEY) return;
-      const session = parseStoredSession(event.newValue);
-      setToken(session?.accessToken ?? null);
-      setExpiresAt(session?.expiresAt ?? null);
+    window.localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
+    window.sessionStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
+    if ("BroadcastChannel" in window) {
+      const channel = new BroadcastChannel(SESSION_CHANNEL);
+      channelRef.current = channel;
+      channel.onmessage = (event: MessageEvent<"refresh" | "logout">) => {
+        if (event.data === "logout") clearSession();
+        if (event.data === "refresh") void refreshAccessToken();
+      };
     }
-    window.addEventListener("storage", syncSession);
-    return () => window.removeEventListener("storage", syncSession);
-  }, []);
+    void refreshAccessToken().finally(() => setIsRestoring(false));
+    return () => {
+      channelRef.current?.close();
+      channelRef.current = null;
+    };
+  }, [clearSession, refreshAccessToken]);
+
+  useEffect(() => {
+    configureAuthentication({
+      getAccessToken: () => tokenRef.current,
+      refreshAccessToken,
+      onUnauthorized: () => clearSession(true),
+    });
+    return () => configureAuthentication(null);
+  }, [clearSession, refreshAccessToken]);
 
   useEffect(() => {
     if (!expiresAt) return;
-    const timeout = window.setTimeout(() => {
-      setSessionExpired(true);
-      clearStoredSession();
-    }, getSessionDelay(expiresAt));
+    const delay = Math.max(0, Date.parse(expiresAt) - Date.now() - 10_000);
+    const timeout = window.setTimeout(() => void refreshAccessToken(), delay);
     return () => window.clearTimeout(timeout);
-  }, [clearStoredSession, expiresAt]);
+  }, [expiresAt, refreshAccessToken]);
+
   const logout = useCallback(async () => {
-    const activeToken = token;
-    clearStoredSession();
+    const activeToken = tokenRef.current;
+    clearSession();
+    channelRef.current?.postMessage("logout");
     if (!activeToken) return;
     try {
       await logoutRequest(activeToken);
     } catch {
-      /* Removing the in-memory token remains safe. */
+      // Clearing in-memory credentials is safe even if the server is unavailable.
     }
-  }, [clearStoredSession, token]);
-  const value = useMemo(
+  }, [clearSession]);
+
+  const value = useMemo<SessionContextValue>(
     () => ({
       token,
       isAuthenticated: token !== null,
       isRestoring,
       sessionExpired,
-      login: async (credentials: LoginRequest) => {
+      login: async (credentials) => {
         const session = await loginRequest(credentials);
-        if (isSessionExpired(session.expires_at)) throw new Error("Session expired");
-        setSessionExpired(false);
-        storeSession({
-          accessToken: session.access_token,
-          expiresAt: session.expires_at,
-        });
+        applySession(session);
+        channelRef.current?.postMessage("refresh");
       },
       logout,
-      handleApiError: (error: unknown) => {
-        if (error instanceof ApiError && error.status === 401) {
-          setSessionExpired(true);
-          clearStoredSession();
-        }
+      handleApiError: (error) => {
+        if (error instanceof ApiError && error.status === 401) clearSession(true);
       },
     }),
-    [clearStoredSession, isRestoring, sessionExpired, logout, storeSession, token],
+    [applySession, clearSession, isRestoring, logout, sessionExpired, token],
   );
+
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
+
 export function useSession() {
   const context = useContext(SessionContext);
   if (!context) throw new Error("useSession must be used inside SessionProvider");

@@ -4,8 +4,6 @@ import { writeFile } from "node:fs/promises";
 const browser = await chromium.launch({ headless: true });
 const results = [];
 for (const theme of ["light", "dark"]) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  await prepare(page, { theme });
   for (const [name, url] of [
     ["login", "/"],
     ...["Resumen", "Chatbots", "Documentos", "Métricas", "Configuración"].map((v) => [
@@ -15,18 +13,8 @@ for (const theme of ["light", "dark"]) {
     ["editor", `/?view=Chatbots&edit=${ids[0]}`],
     ["preview", `/preview?chatbot_id=${ids[0]}`],
   ]) {
-    if (name === "login")
-      await page.addInitScript(() => localStorage.removeItem("bidachat-session"));
-    else if (name === "Resumen")
-      await page.addInitScript(() =>
-        localStorage.setItem(
-          "bidachat-session",
-          JSON.stringify({
-            accessToken: "isolated-qa-fixture",
-            expiresAt: new Date(Date.now() + 3600000).toISOString(),
-          }),
-        ),
-      );
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await prepare(page, { theme, authenticated: name !== "login" });
     await page.goto(`http://127.0.0.1:3000${url}`);
     await page.waitForTimeout(650);
     if (name === "preview")
@@ -46,8 +34,8 @@ for (const theme of ["light", "dark"]) {
           .reduce((n, r) => n + r.transferSize, 0),
       }))),
     });
+    await page.close();
   }
-  await page.close();
 }
 await writeFile(
   "../docs/qa/frontend/before/measurements.json",

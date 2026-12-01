@@ -320,19 +320,29 @@ test("clipboard denial has manual copy fallback", async ({ page }) => {
   await expect(page.locator(".alert-error")).toContainText("manualmente");
   await expect(page.getByLabel("Código de integración")).toHaveValue(/data-chatbot-id/);
 });
+test("administrator settings create and deactivate equivalent accounts", async ({
+  page,
+}) => {
+  await page.goto("/?view=Configuraci%C3%B3n");
+  await expect(
+    page.getByRole("heading", { name: "Cuentas administrativas" }),
+  ).toBeVisible();
+  await page.getByLabel("Correo de la nueva cuenta").fill("second@example.test");
+  await page.getByLabel("Contraseña inicial").fill("fixture-password");
+  await page.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(page.getByText("second@example.test")).toBeVisible();
+  await page
+    .getByText("second@example.test")
+    .locator("xpath=ancestor::li")
+    .getByRole("button", { name: "Desactivar" })
+    .click();
+  await expect(page.getByText("Cuenta actualizada", { exact: false })).toBeVisible();
+});
 test("expired session returns to the same editor after login", async ({ page }) => {
-  await page.addInitScript(() => {
-    if (window.top !== window) return;
-    localStorage.setItem(
-      "bidachat-session",
-      JSON.stringify({
-        accessToken: "expired-qa-fixture",
-        expiresAt: new Date(Date.now() - 60000).toISOString(),
-      }),
-    );
-  });
+  await page.route("**/api/v1/auth/refresh", (route) => route.fulfill({ status: 401 }));
   await page.goto(edit(ids[1], 2));
   await expect(page.getByText("Tu sesión terminó.", { exact: false })).toBeVisible();
+  await page.unroute("**/api/v1/auth/refresh");
   await page.getByLabel("Correo institucional").fill("qa@example.test");
   await page.getByLabel("Contraseña", { exact: true }).fill("fixture-password");
   await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();
@@ -682,7 +692,7 @@ test("keyboard skip, reduced motion, login validation and 200 percent layout", a
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();
   await expect(page.getByRole("button", { name: "Menú", exact: true })).toBeVisible();
-  await page.addInitScript(() => localStorage.removeItem("bidachat-session"));
+  await page.route("**/api/v1/auth/refresh", (route) => route.fulfill({ status: 401 }));
   await page.goto("/");
   await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();
   await expect(page.getByLabel("Correo institucional")).toBeFocused();

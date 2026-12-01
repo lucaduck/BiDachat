@@ -12,7 +12,13 @@ Se necesitan Docker Engine con Compose y capacidad para ejecutar los modelos con
 cp .env.example .env
 ```
 
-Edita `.env`: establece `POSTGRES_PASSWORD`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`; revisa los límites de CPU y memoria para tu equipo y los modelos de Ollama. Los valores iniciales del ejemplo corresponden al entorno de desarrollo de referencia, donde Docker ve 7,7 GiB de RAM. `.env` contiene secretos y está excluido de Git.
+Edita `.env`: establece `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` y
+un `JWT_SECRET_KEY` aleatorio de al menos 32 bytes; revisa los límites de CPU y
+memoria para tu equipo y los modelos de Ollama. `ADMIN_EMAIL` y
+`ADMIN_PASSWORD` solo crean la primera cuenta cuando `users` está vacía. Los
+valores iniciales del ejemplo corresponden al entorno de desarrollo de
+referencia, donde Docker ve 7,7 GiB de RAM. `.env` contiene secretos y está
+excluido de Git.
 
 ```bash
 docker compose config --quiet
@@ -24,6 +30,11 @@ docker compose ps
 ```
 
 Abre `http://127.0.0.1:3000` y entra con el administrador configurado. Si cambias `FRONTEND_PORT`, usa ese puerto. Comprueba la API en `http://127.0.0.1:3000/api/v1/health` y, en desarrollo, su documentación en `/api/v1/docs`. Los puertos locales de diagnóstico de FastAPI y PostgreSQL se configuran con `BACKEND_PORT` y `POSTGRES_PORT`; en producción solo Nginx publica un puerto ligado a `127.0.0.1`.
+
+El panel utiliza JWT de acceso corto solo en memoria y un refresh token
+rotatorio en cookie `HttpOnly`. La sección Configuración permite crear y
+administrar otras cuentas equivalentes. Consulta la
+[guía de autenticación](docs/authentication.md) antes de desplegar o rotar secretos.
 
 
 El modelo inicial `qwen3:1.7b` responde consultas de texto. Las **imágenes como fuentes de conocimiento** requieren configurar `VISION_PROVIDER` y un modelo visual compatible en `VISION_MODEL` (Ollama, Gemini, OpenAI, OpenRouter o Vertex); la imagen adjunta en una conversación también requiere que el modelo de respuesta seleccionado admita visión. Consulta [Ollama local](docs/ai-providers.md) antes de probar esos casos.

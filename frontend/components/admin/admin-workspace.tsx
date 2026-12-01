@@ -9,6 +9,7 @@ import { useWorkspaceNavigation } from "@/lib/use-workspace-navigation";
 import { listChatbots } from "@/services/chatbot-service";
 import type { Chatbot } from "@/types/api";
 import { DashboardSummary } from "./dashboard-summary";
+import { AdministratorPanel } from "./administrator-panel";
 import { ChatbotManagement } from "./chatbot-management";
 import { DocumentManagement } from "./document-management";
 import { MetricsPanel } from "./metrics-panel";
@@ -146,10 +147,13 @@ export function AdminWorkspace() {
             />
           ) : null}
           {route.view === "Configuración" ? (
-            <SettingsPanel
-              {...common}
-              onManageChatbots={() => navigate({ view: "Chatbots" })}
-            />
+            <div className="settings-panel">
+              <SettingsPanel
+                {...common}
+                onManageChatbots={() => navigate({ view: "Chatbots" })}
+              />
+              <AdministratorPanel token={token} onApiError={handleApiError} />
+            </div>
           ) : null}
         </>
       ) : null}

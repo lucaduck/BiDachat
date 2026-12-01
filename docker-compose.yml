@@ -119,6 +119,11 @@ services:
       WIDGET_ALLOWED_ORIGINS: ${WIDGET_ALLOWED_ORIGINS:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Configure JWT_SECRET_KEY}
+      JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-15}
+      JWT_REFRESH_TTL_MINUTES: ${JWT_REFRESH_TTL_MINUTES:-10080}
+      JWT_ISSUER: ${JWT_ISSUER:-bidachat-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-bidachat-admin}
     depends_on:
       litellm:
         condition: service_healthy

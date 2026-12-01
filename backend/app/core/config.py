@@ -32,6 +32,11 @@ class Settings(BaseSettings):
         ge=1,
     )
     session_ttl_minutes: int = Field(default=480, ge=1, le=10_080)
+    jwt_secret_key: SecretStr | None = None
+    jwt_access_ttl_minutes: int = Field(default=15, ge=1, le=60)
+    jwt_refresh_ttl_minutes: int = Field(default=10_080, ge=60, le=43_200)
+    jwt_issuer: str = Field(default="bidachat-api", min_length=1, max_length=128)
+    jwt_audience: str = Field(default="bidachat-admin", min_length=1, max_length=128)
     conversation_ttl_hours: int = Field(default=24, ge=1, le=720)
     conversation_max_turns: int = Field(default=12, ge=1, le=100)
     conversation_max_chars: int = Field(default=12_000, ge=1_000, le=100_000)
@@ -118,6 +123,24 @@ class Settings(BaseSettings):
                 "WIDGET_IDENTITY_MASTER_KEY must have at least 32 characters"
             )
         return value
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def validate_jwt_secret_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None or not value.get_secret_value():
+            return None
+        if len(value.get_secret_value().encode("utf-8")) < 32:
+            raise ValueError("JWT_SECRET_KEY must contain at least 32 bytes")
+        return value
+
+    def get_jwt_secret_key(self) -> str:
+        if self.jwt_secret_key is None:
+            raise ValueError("JWT_SECRET_KEY is required")
+        return self.jwt_secret_key.get_secret_value()
+
+    @property
+    def refresh_cookie_secure(self) -> bool:
+        return self.app_env == "production"
 
     @property
     def effective_vision_model(self) -> str:
