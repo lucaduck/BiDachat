@@ -17,7 +17,7 @@ npm run dev
 
 La aplicación queda disponible en `http://localhost:3000`. Los servicios cliente vivirán en `services/` y solo consumirán la API FastAPI; nunca deben contener secretos, credenciales ni acceso directo a bases de datos o proveedores LLM.
 
-En Docker, Nginx envía `/api/v1/*` a FastAPI y las demás rutas a Next.js bajo el mismo origen. Al ejecutar Next.js fuera de Compose, su rewrite envía `/api/v1/*` al backend indicado por `BACKEND_API_ORIGIN` (`http://127.0.0.1:8000` por defecto). Esta variable se usa solo en el servidor. La sesión administrativa se conserva en el almacenamiento local del navegador hasta su expiración o cierre de sesión, por lo que una recarga o una vista previa en otra pestaña mantiene el acceso.
+En Docker, Nginx envía `/api/v1/*` a FastAPI y las demás rutas a Next.js bajo el mismo origen. Al ejecutar Next.js fuera de Compose, su rewrite envía `/api/v1/*` al backend indicado por `BACKEND_API_ORIGIN` (`http://127.0.0.1:8000` por defecto). Esta variable se usa solo en el servidor. El JWT de acceso vive solo en memoria; al recargar o abrir otra pestaña, el panel lo renueva con la cookie `HttpOnly` de refresco, sin guardar tokens en `localStorage` (RS-12, RS-13). Detalle en la [guía de autenticación](../docs/authentication.md).
 
 Referencia visual vigente: [DESIGN.md](../DESIGN.md).
 
@@ -87,19 +87,41 @@ contienen los tokens compartidos; shell, acceso, administración, editor y prueb
 tienen sus propias hojas. `lib/navigation.ts` valida y construye rutas compatibles
 con los enlaces existentes; el estado de URL identifica sección, chatbot, paso y filtros.
 
-Pruebas de navegador (con frontend compilado y activo; utilizan respuestas API
-sintéticas y no modifican la base de datos):
+### Pruebas
 
-```bash
-npm ci
-npx playwright install chromium
-QA_BASE_URL=http://127.0.0.1:3000 npm run test:e2e
+| Comando             | Qué prueba                                                |
+| ------------------- | --------------------------------------------------------- |
+| `npm test`          | Vitest: lógica de `services/` y `lib/`, sin navegador     |
+| `npm run test:e2e`  | Playwright: 54 recorridos en Chromium con la API simulada |
+| `npm run test:live` | Aceptación contra la aplicación real (ver más abajo)      |
+
+Playwright intercepta `/api/v1/*` con datos de `e2e/fixtures.mjs`: no necesita
+backend, IA ni base de datos, y no los modifica. Con `QA_MANAGE_SERVER=true`
+levanta `next dev` en el puerto 3001; si no, usa el servidor de `QA_BASE_URL`.
+Las respuestas simuladas del widget son JSON, así que estas pruebas no cubren el
+streaming SSE ni la lista de fuentes.
+
+`node_modules` contiene binarios nativos de un solo sistema operativo. Si se
+instaló en Linux (Docker o WSL), ejecuta Playwright en un contenedor Linux desde
+la raíz del repositorio. La primera vez descarga Chromium al volumen indicado:
+
+```powershell
+docker run --rm -v "${PWD}:/work" -v bidachat-playwright-browsers:/ms-browsers `
+  -e PLAYWRIGHT_BROWSERS_PATH=/ms-browsers -e QA_MANAGE_SERVER=true `
+  -e QA_BASE_URL=http://127.0.0.1:3001 -e CI=true -w /work/frontend `
+  mcr.microsoft.com/playwright:v1.63.0-noble `
+  bash -c "node node_modules/@playwright/test/cli.js install chromium && node node_modules/@playwright/test/cli.js test"
 ```
 
-El informe, capturas y resultados se guardan en `../docs/qa/frontend/`. No ejecutar
-dos suites simultáneamente sobre el mismo directorio de resultados. En WSL, usar
-una carpeta Linux para el ejecutor si la unidad Windows produce errores de directorio;
-las mismas pruebas también funcionan con la compilación de Docker.
+Con un `node_modules` instalado en el mismo sistema basta con:
+
+```bash
+npx playwright install chromium
+QA_MANAGE_SERVER=true QA_BASE_URL=http://127.0.0.1:3001 npm run test:e2e
+```
+
+Los resultados y trazas de fallos quedan en `../docs/qa/frontend/test-results/`
+(excluido de Git). No ejecutes dos suites a la vez sobre el mismo directorio.
 
 La prueba `e2e/live-acceptance.mjs` requiere credenciales **de un usuario de prueba**
 en un archivo temporal indicado por `BIDACHAT_QA_CREDENTIALS`, modelos locales

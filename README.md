@@ -29,13 +29,28 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Abre `http://127.0.0.1:3000` y entra con el administrador configurado. Si cambias `FRONTEND_PORT`, usa ese puerto. Comprueba la API en `http://127.0.0.1:3000/api/v1/health` y, en desarrollo, su documentación en `/api/v1/docs`. Los puertos locales de diagnóstico de FastAPI y PostgreSQL se configuran con `BACKEND_PORT` y `POSTGRES_PORT`; en producción solo Nginx publica un puerto ligado a `127.0.0.1`.
+Abre `http://127.0.0.1:3000` y entra con `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Si después cambias la contraseña desde Configuración, vale la nueva: editar `.env` no modifica una cuenta ya creada.
+
+### Puertos
+
+Todos los puertos publicados escuchan solo en `127.0.0.1`.
+
+| Servicio   | URL o puerto en el equipo                  | Variable        | Producción             |
+| ---------- | ------------------------------------------ | --------------- | ---------------------- |
+| Panel      | `http://127.0.0.1:3000` (Nginx)            | `FRONTEND_PORT` | Único puerto publicado |
+| API        | `http://127.0.0.1:3000/api/v1` (vía Nginx) | —               | Igual, vía Nginx       |
+| Swagger    | `http://127.0.0.1:3000/api/v1/docs`        | —               | Desactivado            |
+| FastAPI    | `http://127.0.0.1:8000` (diagnóstico)      | `BACKEND_PORT`  | No publicado           |
+| PostgreSQL | `127.0.0.1:5433` (contenedor: 5432)        | `POSTGRES_PORT` | No publicado           |
+| Ollama     | Solo red Docker: `ollama:11434`            | —               | Solo red Docker        |
+| LiteLLM    | Solo red Docker: `litellm:4000`            | —               | Solo red Docker        |
+
+`/api/v1/health` comprueba que la API responde, no la base de datos.
 
 El panel utiliza JWT de acceso corto solo en memoria y un refresh token
 rotatorio en cookie `HttpOnly`. La sección Configuración permite crear y
 administrar otras cuentas equivalentes. Consulta la
 [guía de autenticación](docs/authentication.md) antes de desplegar o rotar secretos.
-
 
 El modelo inicial `qwen3:1.7b` responde consultas de texto. Las **imágenes como fuentes de conocimiento** requieren configurar `VISION_PROVIDER` y un modelo visual compatible en `VISION_MODEL` (Ollama, Gemini, OpenAI, OpenRouter o Vertex); la imagen adjunta en una conversación también requiere que el modelo de respuesta seleccionado admita visión. Consulta [Ollama local](docs/ai-providers.md) antes de probar esos casos.
 

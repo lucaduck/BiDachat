@@ -682,6 +682,11 @@ test("keyboard skip, reduced motion, login validation and 200 percent layout", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resumen operativo");
+  // `next dev` injects a focusable devtools button that real users never see.
+  await page.evaluate(() => {
+    document.querySelector("nextjs-portal")?.remove();
+    document.body.focus();
+  });
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Ir al contenido" })).toBeFocused();
   await page.keyboard.press("Enter");
