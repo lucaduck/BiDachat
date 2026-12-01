@@ -14,7 +14,7 @@ from app.models import Chatbot, LlmModel, User
 
 @pytest.mark.integration
 def test_authenticated_chatbot_crud_preserves_identifier_and_configuration():
-    settings = Settings(session_ttl_minutes=60)
+    settings = Settings()
     if settings.database_url is None:
         pytest.skip("DATABASE_URL is not configured")
 

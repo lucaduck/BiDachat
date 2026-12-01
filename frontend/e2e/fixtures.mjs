@@ -189,7 +189,8 @@ export async function prepare(
         embedding_model: "nomic-embed-text",
         embedding_dimensions: 768,
         document_max_size_bytes: 20971520,
-        session_ttl_minutes: 120,
+        jwt_access_ttl_minutes: 15,
+        jwt_refresh_ttl_minutes: 10080,
         widget_allowed_origins: ["http://127.0.0.1:4173"],
       };
     else if (path === "/users") {

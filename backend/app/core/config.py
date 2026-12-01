@@ -33,7 +33,6 @@ class Settings(BaseSettings):
         default=DEFAULT_EMBEDDING_DIMENSIONS,
         ge=1,
     )
-    session_ttl_minutes: int = Field(default=480, ge=1, le=10_080)
     jwt_secret_key: SecretStr | None = None
     jwt_access_ttl_minutes: int = Field(default=15, ge=1, le=60)
     jwt_refresh_ttl_minutes: int = Field(default=10_080, ge=60, le=43_200)

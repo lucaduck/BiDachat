@@ -42,8 +42,9 @@
   color: var(--link);
   max-width: none;
 }
+/* Latency is a neutral measure, not a warning: slate, never amber. */
 .metrics-timeline[data-kind="time"] {
-  color: var(--warning);
+  color: var(--muted);
 }
 .metrics-plot-window {
   overflow-x: auto;

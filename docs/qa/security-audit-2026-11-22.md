@@ -15,23 +15,23 @@ marcan como tales.
 
 ## Resumen
 
-| ID   | Severidad   | Hallazgo                                                                      | Requisito    | Estado                       |
-| ---- | ----------- | ----------------------------------------------------------------------------- | ------------ | ---------------------------- |
-| A-01 | Alta        | El límite de consultas públicas se elude falsificando `X-Forwarded-For`       | RS-08        | Corregido el 23/11 (local)   |
-| A-02 | Alta        | `pypdf` 6.19.0 con 18 vulnerabilidades conocidas procesa documentos subidos   | RS-06        | Corregido el 23/11           |
-| A-03 | Media       | No se envían cabeceras de seguridad HTTP (CSP, marcos, HSTS)                  | RS-03, RS-12 | Confirmado en local          |
-| A-04 | Media       | Contraseñas de un carácter y cambio de credenciales sin reautenticación       | RS-01, RS-05 | Confirmado por código        |
-| A-05 | Media       | Cualquier persona puede bloquear el inicio de sesión de todas las cuentas     | RS-01        | Confirmado por código        |
-| A-06 | Media       | Next.js 16.4.2 y `certifi` con avisos publicados                              | —            | Confirmado con `npm audit`   |
-| A-07 | Baja        | DOCX sin límite de descompresión; el análisis bloquea el bucle de eventos     | RS-06        | Confirmado por código        |
-| A-08 | Baja        | La verificación de mismo origen confía en `X-Forwarded-Proto` del cliente     | RS-14        | Confirmado en local          |
-| A-09 | Baja        | Parámetros de `scrypt` por debajo de la recomendación actual                  | —            | Confirmado por código        |
-| A-10 | Baja        | La familia de sesión no tiene duración máxima absoluta                        | RS-13        | Confirmado por código        |
-| A-11 | Baja        | El login acepta solicitudes sin cabecera `Origin`                             | RS-14        | Confirmado en local          |
-| A-12 | Informativa | El widget envía texto visible del dashboard y capturas a proveedores externos | RS-04        | Por diseño; falta documentar |
-| A-13 | Informativa | Las pruebas de integración usan la base de desarrollo si existe `.env`        | —            | Confirmado por código        |
-| A-14 | Informativa | La imagen base del frontend no está fijada por digest                         | —            | Confirmado por código        |
-| A-15 | Informativa | Restos del modelo de sesión opaca (`session_ttl_minutes`, `SECRET_KEY`)       | —            | Confirmado por código        |
+| ID   | Severidad   | Hallazgo                                                                      | Requisito    | Estado                                           |
+| ---- | ----------- | ----------------------------------------------------------------------------- | ------------ | ------------------------------------------------ |
+| A-01 | Alta        | El límite de consultas públicas se elude falsificando `X-Forwarded-For`       | RS-08        | Corregido el 23/11 (local)                       |
+| A-02 | Alta        | `pypdf` 6.19.0 con 18 vulnerabilidades conocidas procesa documentos subidos   | RS-06        | Corregido el 23/11                               |
+| A-03 | Media       | No se envían cabeceras de seguridad HTTP (CSP, marcos, HSTS)                  | RS-03, RS-12 | Confirmado en local                              |
+| A-04 | Media       | Contraseñas de un carácter y cambio de credenciales sin reautenticación       | RS-01, RS-05 | Confirmado por código                            |
+| A-05 | Media       | Cualquier persona puede bloquear el inicio de sesión de todas las cuentas     | RS-01        | Confirmado por código                            |
+| A-06 | Media       | Next.js 16.4.2 y `certifi` con avisos publicados                              | —            | Confirmado con `npm audit`                       |
+| A-07 | Baja        | DOCX sin límite de descompresión; el análisis bloquea el bucle de eventos     | RS-06        | Confirmado por código                            |
+| A-08 | Baja        | La verificación de mismo origen confía en `X-Forwarded-Proto` del cliente     | RS-14        | Confirmado en local                              |
+| A-09 | Baja        | Parámetros de `scrypt` por debajo de la recomendación actual                  | —            | Confirmado por código                            |
+| A-10 | Baja        | La familia de sesión no tiene duración máxima absoluta                        | RS-13        | Confirmado por código                            |
+| A-11 | Baja        | El login acepta solicitudes sin cabecera `Origin`                             | RS-14        | Confirmado en local                              |
+| A-12 | Informativa | El widget envía texto visible del dashboard y capturas a proveedores externos | RS-04        | Por diseño; falta documentar                     |
+| A-13 | Informativa | Las pruebas de integración usan la base de desarrollo si existe `.env`        | —            | Confirmado por código                            |
+| A-14 | Informativa | La imagen base del frontend no está fijada por digest                         | —            | Confirmado por código                            |
+| A-15 | Informativa | Restos del modelo de sesión opaca (`session_ttl_minutes`, `SECRET_KEY`)       | —            | Parcial: `session_ttl_minutes` retirado el 02/12 |
 
 ## Hallazgos
 

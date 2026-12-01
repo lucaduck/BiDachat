@@ -304,28 +304,28 @@ export function MetricsPanel({
           <dl className="metric-grid">
             <div className="metric-card">
               <dt>
-                <Icon name="chart" className="metric-icon" />
+                <Icon name="chart" className="metric-icon" data-tone="volume" />
                 Consultas
               </dt>
               <dd>{metrics.total_queries.toLocaleString("es-EC")}</dd>
             </div>
             <div className="metric-card">
               <dt>
-                <Icon name="check" className="metric-icon" />
+                <Icon name="check" className="metric-icon" data-tone="completed" />
                 Completadas
               </dt>
               <dd>{metrics.completed_queries.toLocaleString("es-EC")}</dd>
             </div>
             <div className="metric-card">
               <dt>
-                <Icon name="dashboard" className="metric-icon" />
+                <Icon name="clock" className="metric-icon" data-tone="time" />
                 Tiempo medio de respuesta
               </dt>
               <dd>{formatMetricTime(metrics.average_response_time_ms)}</dd>
             </div>
             <div className="metric-card">
               <dt>
-                <Icon name="close" className="metric-icon" />
+                <Icon name="close" className="metric-icon" data-tone="failed" />
                 Fallidas
               </dt>
               <dd>{metrics.failed_queries.toLocaleString("es-EC")}</dd>

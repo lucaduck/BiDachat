@@ -68,6 +68,17 @@
   width: 18px;
   height: 18px;
 }
+/* Colour carries one meaning: turquoise for the brand and actions, green and
+   red for outcomes, slate for neutral measures. */
+.metric-icon[data-tone="completed"] {
+  color: var(--success);
+}
+.metric-icon[data-tone="failed"] {
+  color: var(--danger);
+}
+.metric-icon[data-tone="time"] {
+  color: var(--muted);
+}
 .content-panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -164,7 +175,7 @@
   background: var(--danger);
 }
 .result-bar span[data-status="processing"] {
-  background: var(--primary);
+  background: var(--muted);
 }
 .status-dot {
   display: inline-block;
@@ -172,7 +183,7 @@
   height: 8px;
   margin-right: 8px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--muted);
 }
 .status-dot[data-status="completed"] {
   background: var(--success);
@@ -793,4 +804,27 @@
 .copy-script .icon {
   width: 16px;
   height: 16px;
+}
+.config-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+.config-status .icon {
+  width: 14px;
+  height: 14px;
+}
+.config-status[data-tone="ready"] {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.config-status[data-tone="blocking"] {
+  background: var(--warning-bg);
+  color: var(--warning);
 }

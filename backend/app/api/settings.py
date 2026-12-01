@@ -37,7 +37,8 @@ def get_system_settings(
         vision_provider=settings.vision_provider,
         vision_model=settings.effective_vision_model,
         document_max_size_bytes=settings.document_max_size_bytes,
-        session_ttl_minutes=settings.session_ttl_minutes,
+        jwt_access_ttl_minutes=settings.jwt_access_ttl_minutes,
+        jwt_refresh_ttl_minutes=settings.jwt_refresh_ttl_minutes,
         widget_allowed_origins=[
             origin.strip()
             for origin in settings.widget_allowed_origins.split(",")

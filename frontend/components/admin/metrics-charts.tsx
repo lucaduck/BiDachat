@@ -164,7 +164,7 @@ function Timeline({
                   className="metrics-point"
                   cx={x(i)}
                   cy={y(value)}
-                  r={points.length > 75 ? 2 : 3.5}
+                  r={points.length > 75 ? 2 : points.length > 31 ? 3.5 : 4.5}
                 />
               )}
               <circle cx={x(i)} cy={y(value)} r={8} fill="transparent">
