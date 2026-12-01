@@ -126,9 +126,9 @@ def test_coordinated_backup_restores_records_and_originals(tmp_path: Path):
             cwd=checkout,
             environment=environment,
             input="""
-                INSERT INTO users (id, email, password_hash)
+                INSERT INTO users (id, email, password_hash, full_name)
                 VALUES ('00000000-0000-0000-0000-000000000001',
-                        'fixture@bidachat.test', 'fixture');
+                        'fixture@bidachat.test', 'fixture', 'QA account');
                 INSERT INTO llm_models (id, provider, model)
                 VALUES ('00000000-0000-0000-0000-000000000002', 'ollama', 'fixture');
                 INSERT INTO chatbots (id, created_by, configured_llm_model_id, name)

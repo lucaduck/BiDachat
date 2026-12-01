@@ -84,6 +84,7 @@ async def _exercise_satisfaction(settings: Settings):
                 session.add_all(
                     [
                         User(
+                            full_name="QA account",
                             id=user_id,
                             email=email,
                             password_hash=hash_password(password),

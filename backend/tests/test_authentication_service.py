@@ -38,6 +38,7 @@ async def _exercise_session_lifecycle(settings: Settings) -> None:
         async with database.session() as session:
             session.add(
                 User(
+                    full_name="QA account",
                     id=user_id,
                     email=email,
                     password_hash=hash_password(password),

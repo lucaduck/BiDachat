@@ -89,6 +89,7 @@ async def _exercise_ingestion(settings: Settings, pdf_content: bytes | None) -> 
             session.add_all(
                 [
                     User(
+                        full_name="QA account",
                         id=user_id,
                         email=f"ingestion-{user_id}@bidachat.test",
                         password_hash="integration-hash",

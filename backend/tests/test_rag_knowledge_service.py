@@ -57,6 +57,7 @@ async def _exercise_rag_lifecycle(settings: Settings) -> None:
             session.add_all(
                 [
                     User(
+                        full_name="QA account",
                         id=user_id,
                         email=f"rag-{user_id}@bidachat.test",
                         password_hash="integration-hash",

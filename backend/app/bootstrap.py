@@ -95,6 +95,8 @@ async def bootstrap() -> None:
                         email=email,
                         password_hash=hash_password(password),
                         role=ADMINISTRATOR,
+                        full_name=os.getenv("ADMIN_NAME", "").strip()
+                        or "Administrador",
                     )
                 )
             await session.commit()

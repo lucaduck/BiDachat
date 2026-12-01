@@ -10,10 +10,13 @@ from app.api.dependencies import (
     get_database_session,
     require_administrator,
 )
+from app.models.user import utc_today
 from app.schemas.user import UserCreate, UserResponse, UserUpdate
 from app.services.authentication_service import AuthenticationService
 from app.services.user_service import (
+    UNSET,
     DuplicateUserEmailError,
+    InvalidAccessPeriodError,
     LastActiveAdministratorError,
     UserNotFoundError,
     UserService,
@@ -33,7 +36,8 @@ async def list_users(
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> list[UserResponse]:
     users = await _service(request).list_users(session)
-    return [UserResponse.model_validate(user) for user in users]
+    today = utc_today()
+    return [UserResponse.from_user(user, today) for user in users]
 
 
 @router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -46,16 +50,23 @@ async def create_user(
     try:
         user = await _service(request).create_user(
             session,
+            full_name=payload.full_name,
             email=payload.email,
             password=payload.password,
             role=payload.role,
+            registered_on=payload.registered_on,
+            access_ends_on=payload.access_ends_on,
             created_by=current.user.id,
+            today=utc_today(),
         )
         await session.commit()
+    except InvalidAccessPeriodError:
+        await session.rollback()
+        raise _invalid_period() from None
     except (DuplicateUserEmailError, IntegrityError):
         await session.rollback()
         raise _email_conflict() from None
-    return UserResponse.model_validate(user)
+    return UserResponse.from_user(user, utc_today())
 
 
 @router.get("/{user_id}", response_model=UserResponse)
@@ -69,7 +80,7 @@ async def get_user(
         user = await _service(request).get_user(session, user_id)
     except UserNotFoundError:
         raise _not_found() from None
-    return UserResponse.model_validate(user)
+    return UserResponse.from_user(user, utc_today())
 
 
 @router.put("/{user_id}", response_model=UserResponse)
@@ -88,6 +99,13 @@ async def update_user(
             password=payload.password,
             is_active=payload.is_active,
             role=payload.role,
+            full_name=payload.full_name,
+            registered_on=payload.registered_on,
+            access_ends_on=(
+                payload.access_ends_on
+                if "access_ends_on" in payload.model_fields_set
+                else UNSET
+            ),
         )
         await session.commit()
         await session.refresh(user)
@@ -98,16 +116,26 @@ async def update_user(
         await session.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Debe quedar al menos un administrador activo.",
+            detail="Debe quedar al menos un administrador activo y vigente.",
         ) from None
+    except InvalidAccessPeriodError:
+        await session.rollback()
+        raise _invalid_period() from None
     except (DuplicateUserEmailError, IntegrityError):
         await session.rollback()
         raise _email_conflict() from None
-    return UserResponse.model_validate(user)
+    return UserResponse.from_user(user, utc_today())
 
 
 def _not_found() -> HTTPException:
     return HTTPException(status_code=404, detail="La cuenta no existe.")
+
+
+def _invalid_period() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail="La fecha de finalización no puede ser anterior a la de registro.",
+    )
 
 
 def _email_conflict() -> HTTPException:

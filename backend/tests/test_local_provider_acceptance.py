@@ -110,6 +110,7 @@ async def _exercise_local_vision(
             session.add_all(
                 [
                     User(
+                        full_name="QA account",
                         id=user_id,
                         email=f"local-vision-{user_id}@bidachat.test",
                         password_hash="integration-hash",

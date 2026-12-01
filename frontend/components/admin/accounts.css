@@ -1,0 +1,423 @@
+/* Cuentas: list of panel accounts and the create/edit dialog (UI-09). */
+
+.accounts {
+  min-width: 0;
+}
+
+.accounts .section-heading .button > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.accounts-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.accounts-table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-x: auto;
+}
+
+.accounts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.accounts-table thead th {
+  padding: 12px 20px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted);
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.accounts-table tbody tr + tr {
+  border-top: 1px solid var(--border);
+}
+
+.accounts-table tbody tr {
+  transition: background 0.15s ease-out;
+}
+
+.accounts-table tbody tr:hover {
+  background: color-mix(in srgb, var(--subtle) 45%, transparent);
+}
+
+.accounts-table td,
+.accounts-table tbody th {
+  padding: 14px 20px;
+  vertical-align: middle;
+  text-align: left;
+  font-weight: 400;
+}
+
+.account-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 240px;
+}
+
+.account-person > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.account-person strong {
+  font-weight: 650;
+  color: var(--text);
+}
+
+.account-person > span:last-child > span {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.account-initials {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--subtle);
+  color: var(--link);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.account-role-tag,
+.account-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.account-role-tag .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.role-administrator {
+  background: var(--subtle);
+  color: var(--link);
+}
+
+.role-technician {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.account-date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-muted {
+  color: var(--muted);
+}
+
+.account-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-active {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.status-expired {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.status-inactive {
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+
+.account-actions {
+  text-align: right;
+  width: 1%;
+}
+
+.account-actions .button > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Dialog ----------------------------------------------------------------- */
+
+.account-dialog {
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 20px 60px rgb(6 24 38 / 12%);
+  overflow: auto;
+}
+
+.account-dialog[open] {
+  animation: account-dialog-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.account-dialog::backdrop {
+  background: color-mix(in srgb, var(--canvas) 55%, rgb(4 16 26 / 70%));
+  backdrop-filter: blur(2px);
+}
+
+@keyframes account-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+.account-dialog-form {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+}
+
+.account-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.account-dialog-header h2 {
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.account-dialog-header p {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  max-width: 46ch;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background 0.15s ease-out,
+    color 0.15s ease-out;
+}
+
+.icon-button:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.account-dialog-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px 18px;
+}
+
+.account-dialog-body > .field:first-child,
+.account-role,
+.account-dates,
+.account-active {
+  grid-column: 1 / -1;
+}
+
+.account-role {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.account-role legend {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.account-role-option,
+.account-active {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease-out,
+    background 0.15s ease-out;
+}
+
+.account-role-option:hover,
+.account-active:hover {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+}
+
+.account-role-option:has(input:checked) {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--subtle) 70%, transparent);
+}
+
+.account-role-option input,
+.account-active input {
+  margin-top: 3px;
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.account-role-option span,
+.account-active span {
+  display: grid;
+  gap: 3px;
+}
+
+.account-role-option strong,
+.account-active strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.account-role-option small,
+.account-active small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.account-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px;
+}
+
+.account-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-dialog[open] {
+    animation: none;
+  }
+}
+
+/* Narrow screens: each account becomes a stacked record. */
+@media (max-width: 900px) {
+  .accounts .section-heading {
+    flex-wrap: wrap;
+  }
+
+  .accounts-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .accounts-table,
+  .accounts-table tbody,
+  .accounts-table tr,
+  .accounts-table td,
+  .accounts-table tbody th {
+    display: block;
+    width: 100%;
+  }
+
+  .accounts-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .accounts-table td,
+  .accounts-table tbody th {
+    padding: 0;
+  }
+
+  .account-person {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .accounts-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .account-actions {
+    grid-column: 1 / -1;
+    width: auto;
+    text-align: left;
+  }
+
+  .account-dialog-form {
+    padding: 20px;
+  }
+
+  .account-dialog-body,
+  .account-role,
+  .account-dates {
+    grid-template-columns: 1fr;
+  }
+
+  .account-dialog-footer {
+    flex-direction: column-reverse;
+  }
+
+  .account-dialog-footer .button {
+    width: 100%;
+  }
+}

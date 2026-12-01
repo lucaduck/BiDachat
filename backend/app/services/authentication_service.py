@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -49,7 +49,11 @@ class AuthenticationService:
         normalized_email = email.strip().lower()
         user = await session.scalar(select(User).where(User.email == normalized_email))
 
-        if user is None or not user.is_active:
+        if (
+            user is None
+            or not user.is_active
+            or user.access_expired(current_time.date())
+        ):
             _consume_password_verification(password)
             return None
         if not verify_password(password, user.password_hash):
@@ -85,6 +89,10 @@ class AuthenticationService:
             .where(
                 User.id == user_id,
                 User.is_active.is_(True),
+                or_(
+                    User.access_ends_on.is_(None),
+                    User.access_ends_on >= current_time.date(),
+                ),
                 AuthSession.family_id == family_id,
                 AuthSession.revoked_at.is_(None),
                 AuthSession.expires_at > current_time,
@@ -117,7 +125,11 @@ class AuthenticationService:
             return None
 
         user = await session.get(User, stored.user_id, with_for_update=True)
-        if user is None or not user.is_active:
+        if (
+            user is None
+            or not user.is_active
+            or user.access_expired(current_time.date())
+        ):
             await self.revoke_family(session, stored.family_id, now=current_time)
             return None
 

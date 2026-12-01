@@ -62,11 +62,13 @@ async def _exercise_persistence_and_rollback(settings: Settings) -> tuple[UUID, 
     persisted_id = uuid4()
     rolled_back_id = uuid4()
     persisted_user = User(
+        full_name="QA account",
         id=persisted_id,
         email=f"integration-persisted-{persisted_id}@bidachat.test",
         password_hash="integration-hash",
     )
     rolled_back_user = User(
+        full_name="QA account",
         id=rolled_back_id,
         email=f"integration-rolled-back-{rolled_back_id}@bidachat.test",
         password_hash="integration-hash",

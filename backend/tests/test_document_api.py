@@ -99,6 +99,7 @@ async def _exercise_document_api(settings: Settings, storage_path: Path) -> None
                 session.add_all(
                     [
                         User(
+                            full_name="QA account",
                             id=user_id,
                             email=email,
                             password_hash=hash_password(password),

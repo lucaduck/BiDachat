@@ -3,13 +3,15 @@ import "./admin-panels.css";
 import { useEffect, useState } from "react";
 import { useSession } from "@/components/auth/session-provider";
 import { AdminShell } from "@/components/layout/admin-shell";
-import { Alert, LoadingState } from "@/components/ui/status";
+import { Alert, EmptyState, LoadingState } from "@/components/ui/status";
+import { Button } from "@/components/ui/button";
+import { WORKSPACE_VIEWS } from "@/lib/navigation";
 import { SkeletonState } from "@/components/ui/skeleton";
 import { useWorkspaceNavigation } from "@/lib/use-workspace-navigation";
 import { listChatbots } from "@/services/chatbot-service";
 import type { Chatbot } from "@/types/api";
 import { DashboardSummary } from "./dashboard-summary";
-import { AdministratorPanel } from "./administrator-panel";
+import { AccountManagement } from "./account-management";
 import { ChatbotManagement } from "./chatbot-management";
 import { DocumentManagement } from "./document-management";
 import { MetricsPanel } from "./metrics-panel";
@@ -17,6 +19,10 @@ import { SettingsPanel } from "./settings-panel";
 export function AdminWorkspace() {
   const { token, role, logout, handleApiError } = useSession();
   const { route, navigate, setDirty } = useWorkspaceNavigation();
+  const isAdministrator = role === "administrator";
+  const views = isAdministrator
+    ? WORKSPACE_VIEWS
+    : WORKSPACE_VIEWS.filter((view) => view !== "Cuentas");
   const [chatbots, setChatbots] = useState<Chatbot[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -52,6 +58,7 @@ export function AdminWorkspace() {
     <AdminShell
       route={route}
       navigate={navigate}
+      views={views}
       editorName={chatbots.find((bot) => bot.id === route.editId)?.name}
       onLogout={() => {
         if (navigate({ view: "Resumen" })) void logout();
@@ -147,15 +154,24 @@ export function AdminWorkspace() {
             />
           ) : null}
           {route.view === "Configuración" ? (
-            <div className="settings-panel">
-              <SettingsPanel
-                {...common}
-                onManageChatbots={() => navigate({ view: "Chatbots" })}
-              />
-              {role === "administrator" ? (
-                <AdministratorPanel token={token} onApiError={handleApiError} />
-              ) : null}
-            </div>
+            <SettingsPanel
+              {...common}
+              onManageChatbots={() => navigate({ view: "Chatbots" })}
+            />
+          ) : null}
+          {route.view === "Cuentas" && isAdministrator ? (
+            <AccountManagement token={token} onApiError={handleApiError} />
+          ) : null}
+          {route.view === "Cuentas" && !isAdministrator ? (
+            <EmptyState
+              title="Sección solo para administradores"
+              description="Tu cuenta es de perfil técnico: puedes usar el resto del panel, pero no gestionar cuentas."
+              action={
+                <Button type="button" onClick={() => navigate({ view: "Resumen" })}>
+                  Ir al resumen
+                </Button>
+              }
+            />
           ) : null}
         </>
       ) : null}

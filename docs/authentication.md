@@ -9,9 +9,17 @@ perfiles:
 | **Administrador** | Lo mismo que el técnico y, además, gestionar cuentas: crear técnicos o administradores, activarlas o desactivarlas, cambiar su perfil y reemplazar su contraseña |
 
 `ADMIN_EMAIL` y `ADMIN_PASSWORD` crean la primera cuenta, como administrador,
-solo cuando `users` está vacía. Después, las cuentas se gestionan en
-Configuración → **Cuentas de acceso** o mediante `/api/v1/users`. Una cuenta
-nueva es técnica si no se indica otro perfil.
+solo cuando `users` está vacía (`ADMIN_NAME` opcional, «Administrador» por
+defecto). Después, las cuentas se gestionan en el módulo **Cuentas** del panel,
+visible solo para administradores, o mediante `/api/v1/users`. Una cuenta nueva
+es técnica si no se indica otro perfil.
+
+Cada cuenta guarda el nombre de la persona, una **fecha de registro** (hoy por
+defecto, editable) y una **fecha de finalización** opcional. La fecha de
+finalización es el último día de acceso, en UTC: desde el día siguiente la
+cuenta no puede iniciar sesión, renovar la sesión ni usar sesiones abiertas.
+Sus datos se conservan y un administrador puede ampliar o quitar la fecha
+(RF-48, RF-49).
 
 La API decide los permisos, no el panel: cada petición a `/api/v1/users` lee el
 perfil de la cuenta en PostgreSQL y responde `403` a un técnico (RS-15). No se

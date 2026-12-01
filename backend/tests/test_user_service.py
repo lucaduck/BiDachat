@@ -1,6 +1,6 @@
 import asyncio
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -14,6 +14,7 @@ from app.models.user import ADMINISTRATOR, TECHNICIAN
 from app.services.authentication_service import AuthenticationService
 from app.services.user_service import (
     DuplicateUserEmailError,
+    InvalidAccessPeriodError,
     LastActiveAdministratorError,
     UserService,
 )
@@ -42,6 +43,7 @@ async def _exercise_users(settings: Settings) -> None:
         async with database.session() as session:
             session.add(
                 User(
+                    full_name="QA account",
                     id=creator_id,
                     email=f"creator-{creator_id}@bidachat.test",
                     password_hash=hash_password("creator password"),
@@ -53,6 +55,7 @@ async def _exercise_users(settings: Settings) -> None:
         async with database.session() as session:
             created = await service.create_user(
                 session,
+                full_name="Created account",
                 email=f"ADMIN-{creator_id}@BIDACHAT.TEST",
                 password="new password",
                 created_by=creator_id,
@@ -65,6 +68,7 @@ async def _exercise_users(settings: Settings) -> None:
             with pytest.raises(DuplicateUserEmailError):
                 await service.create_user(
                     session,
+                    full_name="Duplicate",
                     email=created.email,
                     password="other password",
                     created_by=creator_id,
@@ -101,6 +105,36 @@ async def _exercise_users(settings: Settings) -> None:
             with pytest.raises(LastActiveAdministratorError):
                 await service.update_user(
                     session, user_id=creator_id, role=TECHNICIAN, now=now
+                )
+            await session.rollback()
+
+        yesterday = now.date() - timedelta(days=1)
+        async with database.session() as session:
+            await session.execute(
+                update(User).where(User.id != creator_id).values(is_active=False)
+            )
+            # Expiring the last usable administrator would lock everyone out.
+            with pytest.raises(LastActiveAdministratorError):
+                await service.update_user(
+                    session,
+                    user_id=creator_id,
+                    registered_on=date(2026, 1, 1),
+                    access_ends_on=yesterday,
+                    now=now,
+                )
+            await session.rollback()
+
+        async with database.session() as session:
+            with pytest.raises(InvalidAccessPeriodError):
+                await service.create_user(
+                    session,
+                    full_name="Backwards",
+                    email=f"backwards-{creator_id}@bidachat.test",
+                    password="password",
+                    created_by=creator_id,
+                    role=TECHNICIAN,
+                    registered_on=date(2026, 6, 1),
+                    access_ends_on=date(2026, 5, 31),
                 )
             await session.rollback()
 

@@ -320,36 +320,70 @@ test("clipboard denial has manual copy fallback", async ({ page }) => {
   await expect(page.locator(".alert-error")).toContainText("manualmente");
   await expect(page.getByLabel("Código de integración")).toHaveValue(/data-chatbot-id/);
 });
-test("administrator settings create and deactivate equivalent accounts", async ({
+test("administrators create and edit accounts from the Cuentas module", async ({
   page,
 }) => {
-  await page.goto("/?view=Configuraci%C3%B3n");
-  await expect(page.getByRole("heading", { name: "Cuentas de acceso" })).toBeVisible();
-  await page.getByLabel("Correo de la nueva cuenta").fill("second@example.test");
-  await page.getByLabel("Contraseña inicial").fill("fixture-password");
-  await expect(page.getByLabel("Perfil")).toHaveValue("technician");
-  await page.getByRole("button", { name: "Crear cuenta" }).click();
-  await expect(page.getByText("second@example.test")).toBeVisible();
-  const created = page.getByText("second@example.test").locator("xpath=ancestor::li");
-  await expect(created.getByText("Técnico · Activa")).toBeVisible();
-  await created.getByRole("button", { name: "Cambiar a administrador" }).click();
-  await expect(created.getByText("Administrador · Activa")).toBeVisible();
-  await page
-    .getByText("second@example.test")
-    .locator("xpath=ancestor::li")
-    .getByRole("button", { name: "Desactivar" })
-    .click();
-  await expect(page.getByText("Cuenta actualizada", { exact: false })).toBeVisible();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Cuentas" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Personas con acceso" }),
+  ).toBeVisible();
+  await expect(page.getByText("1 cuenta · 1 administrador · 0 técnicos")).toBeVisible();
+
+  await page.getByRole("button", { name: "Nueva cuenta" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nueva cuenta" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Nombre completo")).toBeFocused();
+  await expect(dialog.getByRole("radio", { name: /Técnico/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(dialog.getByText("Escribe el nombre de la persona.")).toBeVisible();
+
+  await dialog.getByLabel("Nombre completo").fill("Luis Paredes");
+  await dialog.getByLabel("Correo electrónico").fill("luis@example.test");
+  await dialog.getByLabel("Contraseña inicial").fill("fixture-password");
+  await dialog.getByLabel("Fecha de registro").fill("2026-11-01");
+  await dialog.getByLabel("Fecha de finalización").fill("2026-10-01");
+  await dialog.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(
+    dialog.getByText("Debe ser igual o posterior a la fecha de registro."),
+  ).toBeVisible();
+  await dialog.getByLabel("Fecha de finalización").fill("2027-03-31");
+  await dialog.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText("Cuenta de Luis Paredes creada con perfil técnico."),
+  ).toBeVisible();
+  const row = page.getByRole("row", { name: /Luis Paredes/ });
+  await expect(row.getByText("Técnico")).toBeVisible();
+  await expect(row.getByText("31 mar 2027")).toBeVisible();
+  await expect(row.getByText("Activa")).toBeVisible();
+
+  await row.getByRole("button", { name: "Editar la cuenta de Luis Paredes" }).click();
+  const editor = page.getByRole("dialog", { name: "Editar cuenta" });
+  await editor.getByRole("radio", { name: /Administrador/ }).check();
+  await editor.getByLabel("Cuenta activa").uncheck();
+  await editor.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(editor).toBeHidden();
+  await expect(row.getByText("Administrador")).toBeVisible();
+  await expect(row.getByText("Inactiva")).toBeVisible();
+
+  await row.getByRole("button", { name: "Editar la cuenta de Luis Paredes" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
-test("technician uses the panel without the accounts section", async ({ page }) => {
+test("technician uses the panel without the accounts module", async ({ page }) => {
   await prepare(page, { role: "technician" });
   await page.goto("/?view=Configuraci%C3%B3n");
   await expect(
     page.getByRole("heading", { name: "Proveedores y modelos de lenguaje" }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Cuentas de acceso" })).toHaveCount(0);
-  await page.goto("/?view=Chatbots");
-  await expect(page.getByText("Asistente operativo").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cuentas" })).toHaveCount(0);
+  await page.goto("/?view=Cuentas");
+  await expect(
+    page.getByRole("heading", { name: "Sección solo para administradores" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Ir al resumen" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resumen operativo");
 });
 
 test("expired session returns to the same editor after login", async ({ page }) => {
@@ -597,6 +631,7 @@ for (const theme of ["light", "dark"])
         ["documents", "/?view=Documentos"],
         ["metrics", "/?view=M%C3%A9tricas"],
         ["settings", "/?view=Configuraci%C3%B3n"],
+        ["accounts", "/?view=Cuentas"],
         ["editor", edit(ids[0], 1)],
         ["knowledge", edit(ids[0], 3)],
         ["preview", `/preview?chatbot_id=${ids[0]}`],

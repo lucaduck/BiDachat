@@ -38,6 +38,7 @@ async def _exercise_chatbot_crud(settings: Settings) -> None:
                 session.add_all(
                     [
                         User(
+                            full_name="QA account",
                             id=user_id,
                             email=email,
                             password_hash=hash_password(password),

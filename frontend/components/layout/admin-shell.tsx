@@ -8,6 +8,7 @@ import {
   WORKSPACE_VIEWS,
   workspaceUrl,
   type WorkspaceRoute,
+  type WorkspaceView,
 } from "@/lib/navigation";
 import type { Navigate } from "@/lib/use-workspace-navigation";
 import "./admin-shell.css";
@@ -41,16 +42,23 @@ export const VIEW_DETAILS: Record<
     description: "Proveedores, integración y ajustes actuales del servicio.",
     icon: "settings",
   },
+  Cuentas: {
+    title: "Cuentas de acceso",
+    description: "Quién entra al panel, con qué perfil y hasta qué fecha.",
+    icon: "users",
+  },
 };
 export function AdminShell({
   route,
   navigate,
+  views = WORKSPACE_VIEWS,
   editorName,
   onLogout,
   children,
 }: Readonly<{
   route: WorkspaceRoute;
   navigate: Navigate;
+  views?: readonly WorkspaceView[];
   editorName?: string;
   onLogout: () => void;
   children: ReactNode;
@@ -151,6 +159,7 @@ export function AdminShell({
         className={`sidebar ${open ? "sidebar-open" : ""}`}
         id="admin-navigation"
         aria-label="Navegación principal"
+        style={{ "--nav-items": views.length } as React.CSSProperties}
       >
         <div className="sidebar-heading">
           <Brand />
@@ -181,7 +190,7 @@ export function AdminShell({
           id="workspace-navigation"
           aria-label="Secciones administrativas"
         >
-          {WORKSPACE_VIEWS.map((view) => (
+          {views.map((view) => (
             <a
               className="nav-link"
               href={workspaceUrl({ view })}

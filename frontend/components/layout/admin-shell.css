@@ -436,7 +436,8 @@
   .sidebar-open .sidebar-footer {
     display: block;
     position: absolute;
-    top: 364px;
+    /* Below the open menu: its top offset and padding plus one row per section. */
+    top: calc(114px + var(--nav-items, 5) * 50px);
     left: 0;
     width: 100%;
     margin: 0;

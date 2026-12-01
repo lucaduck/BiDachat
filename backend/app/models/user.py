@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import UTC, date, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -9,6 +9,11 @@ from app.database.base import Base
 
 ADMINISTRATOR = "administrator"
 TECHNICIAN = "technician"
+
+
+def utc_today() -> date:
+    """Account validity dates are calendar days in UTC (RF-49)."""
+    return datetime.now(UTC).date()
 
 
 class User(Base):
@@ -22,6 +27,14 @@ class User(Base):
     )
     email: Mapped[str] = mapped_column(Text, nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    full_name: Mapped[str] = mapped_column(Text, nullable=False)
+    registered_on: Mapped[date] = mapped_column(
+        Date,
+        nullable=False,
+        server_default=text("((now() AT TIME ZONE 'UTC')::date)"),
+    )
+    # Last day, in UTC, on which the account may sign in; None never expires.
+    access_ends_on: Mapped[date | None] = mapped_column(Date)
     # Administrators manage accounts; technicians do everything else (RF-40).
     role: Mapped[str] = mapped_column(Text, nullable=False, server_default=TECHNICIAN)
     created_by: Mapped[UUID | None] = mapped_column(
@@ -53,3 +66,6 @@ class User(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+    def access_expired(self, today: date) -> bool:
+        return self.access_ends_on is not None and self.access_ends_on < today

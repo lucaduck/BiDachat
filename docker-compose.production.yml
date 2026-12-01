@@ -119,6 +119,7 @@ services:
       SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-480}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
     depends_on:
       litellm:
         condition: service_healthy

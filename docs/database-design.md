@@ -10,20 +10,20 @@ Fuente editable del diagrama: [`diagrams/database-erd.mmd`](diagrams/database-er
 
 Son 12 tablas de dominio, más `schema_migrations`, que registra la versión aplicada.
 
-| Grupo         | Tabla                   | Qué guarda                                                                                   |
-| ------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
-| Acceso        | `users`                 | Cuentas del panel: email único, contraseña cifrada y perfil (`administrator` o `technician`) |
-|               | `auth_sessions`         | Refresh tokens JWT (solo su hash), con rotación por familia y revocación                     |
-|               | `login_attempts`        | Intentos fallidos de acceso, para bloquear ataques de fuerza bruta                           |
-| Configuración | `llm_models`            | Catálogo de pares proveedor/modelo que se pueden elegir                                      |
-|               | `chatbots`              | Nombre, instrucciones, modelo configurado y apariencia del widget (`widget_settings`)        |
-| Conocimiento  | `documents`             | Fuentes subidas: archivo privado, estado de procesamiento y perfil de embeddings             |
-|               | `chatbot_documents`     | Qué chatbots pueden usar cada documento (relación N:M)                                       |
-|               | `document_chunks`       | Fragmentos de texto con su vector de 768 dimensiones                                         |
-| Uso           | `queries`               | Cada pregunta: estado, modelo que respondió y tiempos (total, primer token, recuperación)    |
-|               | `conversations`         | Memoria temporal del widget por chatbot, origen e identidad                                  |
-|               | `conversation_messages` | Turnos recordados (pregunta y respuesta)                                                     |
-|               | `conversation_feedback` | Encuesta de satisfacción de cada conversación                                                |
+| Grupo         | Tabla                   | Qué guarda                                                                                             |
+| ------------- | ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| Acceso        | `users`                 | Cuentas del panel: nombre, email único, contraseña cifrada, perfil y fechas de registro y finalización |
+|               | `auth_sessions`         | Refresh tokens JWT (solo su hash), con rotación por familia y revocación                               |
+|               | `login_attempts`        | Intentos fallidos de acceso, para bloquear ataques de fuerza bruta                                     |
+| Configuración | `llm_models`            | Catálogo de pares proveedor/modelo que se pueden elegir                                                |
+|               | `chatbots`              | Nombre, instrucciones, modelo configurado y apariencia del widget (`widget_settings`)                  |
+| Conocimiento  | `documents`             | Fuentes subidas: archivo privado, estado de procesamiento y perfil de embeddings                       |
+|               | `chatbot_documents`     | Qué chatbots pueden usar cada documento (relación N:M)                                                 |
+|               | `document_chunks`       | Fragmentos de texto con su vector de 768 dimensiones                                                   |
+| Uso           | `queries`               | Cada pregunta: estado, modelo que respondió y tiempos (total, primer token, recuperación)              |
+|               | `conversations`         | Memoria temporal del widget por chatbot, origen e identidad                                            |
+|               | `conversation_messages` | Turnos recordados (pregunta y respuesta)                                                               |
+|               | `conversation_feedback` | Encuesta de satisfacción de cada conversación                                                          |
 
 ## Reglas principales
 

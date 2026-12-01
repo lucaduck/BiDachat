@@ -49,6 +49,7 @@ async def _exercise_chatbot_deletion(settings: Settings, storage_path: Path) -> 
             session.add_all(
                 [
                     User(
+                        full_name="QA account",
                         id=user_id,
                         email=f"deletion-{user_id}@bidachat.test",
                         password_hash="integration-hash",
@@ -176,6 +177,7 @@ async def _exercise_shared_document_deletion(
             session.add_all(
                 [
                     User(
+                        full_name="QA account",
                         id=user_id,
                         email=f"shared-deletion-{user_id}@bidachat.test",
                         password_hash="integration-hash",

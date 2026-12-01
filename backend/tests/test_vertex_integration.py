@@ -37,6 +37,7 @@ def test_vertex_switch_and_retirement_preserve_queries(monkeypatch):
             async with database.session() as session:
                 session.add(
                     User(
+                        full_name="QA account",
                         id=user_id,
                         email=f"vertex-{user_id}@example.test",
                         password_hash="test",

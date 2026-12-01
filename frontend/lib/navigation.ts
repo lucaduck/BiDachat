@@ -10,6 +10,7 @@ export const WORKSPACE_VIEWS = [
   "Documentos",
   "Métricas",
   "Configuración",
+  "Cuentas",
 ] as const;
 export type WorkspaceView = (typeof WORKSPACE_VIEWS)[number];
 export const EDITOR_STEPS = [

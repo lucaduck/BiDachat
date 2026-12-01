@@ -116,9 +116,13 @@ export async function prepare(
     users: [
       {
         id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        full_name: "Ana Torres",
         email: "qa@example.test",
         role: "administrator",
         is_active: true,
+        registered_on: "2026-10-01",
+        access_ends_on: null,
+        access_expired: false,
         created_by: null,
         created_at: "2026-10-01T12:00:00Z",
         updated_at: "2026-10-01T12:00:00Z",
@@ -182,10 +186,11 @@ export async function prepare(
     else if (path === "/users") {
       if (method === "POST") {
         const payload = req.postDataJSON();
+        delete payload.password;
         body = {
           ...state.users[0],
+          ...payload,
           id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-          email: payload.email,
           role: payload.role ?? "technician",
           created_by: state.users[0].id,
         };
@@ -193,7 +198,9 @@ export async function prepare(
       } else body = state.users;
     } else if (path.startsWith("/users/") && method === "PUT") {
       const user = state.users.find((item) => path.endsWith(item.id));
-      Object.assign(user, req.postDataJSON());
+      const changes = req.postDataJSON();
+      delete changes.password;
+      Object.assign(user, changes);
       body = user;
     } else if (path === "/documents") body = [source];
     else if (path === "/chatbots") {

@@ -511,49 +511,6 @@
   gap: 24px;
 }
 
-.administrator-create,
-.administrator-actions {
-  display: grid;
-  gap: 0.75rem;
-  align-items: end;
-}
-
-.administrator-create {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 11rem) auto;
-}
-
-.administrator-list {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.administrator-list > li {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-
-.administrator-list > li > div:first-child {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.administrator-actions {
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-}
-
-@media (max-width: 760px) {
-  .administrator-create,
-  .administrator-actions {
-    grid-template-columns: 1fr;
-  }
-}
 .settings-help {
   color: var(--muted);
   font-size: 13px;

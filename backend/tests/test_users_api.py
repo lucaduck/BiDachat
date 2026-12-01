@@ -1,5 +1,6 @@
 import asyncio
 import sys
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -35,6 +36,7 @@ async def _exercise_users_api(settings: Settings) -> None:
             async with database.session() as session:
                 session.add(
                     User(
+                        full_name="QA account",
                         id=creator_id,
                         email=creator_email,
                         password_hash=hash_password("creator password"),
@@ -59,6 +61,7 @@ async def _exercise_users_api(settings: Settings) -> None:
                     "/api/v1/users",
                     headers=headers,
                     json={
+                        "full_name": "  Second   Account ",
                         "email": f"SECOND-{creator_id}@BIDACHAT.TEST",
                         "password": "second password",
                     },
@@ -69,13 +72,22 @@ async def _exercise_users_api(settings: Settings) -> None:
                 assert payload["created_by"] == str(creator_id)
                 assert payload["email"] == f"second-{creator_id}@bidachat.test"
                 assert payload["role"] == "technician"
+                assert payload["full_name"] == "Second Account"
+                today = datetime.now(UTC).date()
+                assert payload["registered_on"] == today.isoformat()
+                assert payload["access_ends_on"] is None
+                assert payload["access_expired"] is False
                 assert "password" not in payload
                 assert "password_hash" not in payload
 
                 duplicate = await client.post(
                     "/api/v1/users",
                     headers=headers,
-                    json={"email": payload["email"], "password": "other"},
+                    json={
+                        "full_name": "Duplicate",
+                        "email": payload["email"],
+                        "password": "other",
+                    },
                 )
                 assert duplicate.status_code == 409
                 listed = await client.get("/api/v1/users", headers=headers)
@@ -118,6 +130,47 @@ async def _exercise_users_api(settings: Settings) -> None:
                 assert promoted.json()["role"] == "administrator"
                 revoked = await client.get("/api/v1/chatbots", headers=technician)
                 assert revoked.status_code == 401
+
+                # An end date before the registration date is rejected (RF-48).
+                yesterday = (today - timedelta(days=1)).isoformat()
+                backwards = await client.put(
+                    f"/api/v1/users/{created_id}",
+                    headers=headers,
+                    json={"access_ends_on": yesterday},
+                )
+                assert backwards.status_code == 422
+
+                # An expired account keeps its data but cannot sign in (RF-49).
+                fresh = await client.post(
+                    "/api/v1/auth/login",
+                    json={"email": payload["email"], "password": "second password"},
+                )
+                fresh_headers = {
+                    "Authorization": f"Bearer {fresh.json()['access_token']}"
+                }
+                expired = await client.put(
+                    f"/api/v1/users/{created_id}",
+                    headers=headers,
+                    json={"registered_on": "2026-01-01", "access_ends_on": yesterday},
+                )
+                assert expired.status_code == 200
+                assert expired.json()["access_expired"] is True
+                denied_login = await client.post(
+                    "/api/v1/auth/login",
+                    json={"email": payload["email"], "password": "second password"},
+                )
+                assert denied_login.status_code == 401
+                open_session = await client.get(
+                    "/api/v1/chatbots", headers=fresh_headers
+                )
+                assert open_session.status_code == 401
+                reopened = await client.put(
+                    f"/api/v1/users/{created_id}",
+                    headers=headers,
+                    json={"access_ends_on": None},
+                )
+                assert reopened.json()["access_ends_on"] is None
+                assert reopened.json()["access_expired"] is False
 
                 updated = await client.put(
                     f"/api/v1/users/{created_id}",

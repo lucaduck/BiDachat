@@ -525,6 +525,32 @@ BEGIN
 END
 $$;
 
+-- Account data and validity (RF-48, RF-49). access_ends_on is the last day,
+-- in UTC, on which the account may sign in; NULL means it does not expire.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name text;
+UPDATE users SET full_name = split_part(email, '@', 1) WHERE full_name IS NULL;
+ALTER TABLE users ALTER COLUMN full_name SET NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registered_on date;
+UPDATE users SET registered_on = (created_at AT TIME ZONE 'UTC')::date
+WHERE registered_on IS NULL;
+ALTER TABLE users ALTER COLUMN registered_on SET DEFAULT ((now() AT TIME ZONE 'UTC')::date);
+ALTER TABLE users ALTER COLUMN registered_on SET NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS access_ends_on date;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'users'::regclass
+        AND conname = 'users_full_name_check') THEN
+        ALTER TABLE users ADD CONSTRAINT users_full_name_check
+            CHECK (length(btrim(full_name)) BETWEEN 1 AND 120);
+    END IF;
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'users'::regclass
+        AND conname = 'users_access_period_check') THEN
+        ALTER TABLE users ADD CONSTRAINT users_access_period_check
+            CHECK (access_ends_on IS NULL OR access_ends_on >= registered_on);
+    END IF;
+END
+$$;
+
 INSERT INTO schema_migrations (migration) VALUES ('001_bidachat_schema')
 ON CONFLICT (migration) DO NOTHING;
 \endif

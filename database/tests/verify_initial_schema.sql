@@ -50,11 +50,12 @@ BEGIN
 END
 $$;
 
-INSERT INTO users (id, email, password_hash)
+INSERT INTO users (id, email, password_hash, full_name)
 VALUES (
     '00000000-0000-0000-0000-000000000001',
     'researcher@example.org',
-    'test-hash'
+    'test-hash',
+    'Researcher'
 );
 
 DO $$
@@ -63,6 +64,18 @@ BEGIN
         UPDATE users SET role = 'owner'
         WHERE id = '00000000-0000-0000-0000-000000000001';
         RAISE EXCEPTION 'An unknown account role was accepted';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+END
+$$;
+
+DO $$
+BEGIN
+    BEGIN
+        UPDATE users SET access_ends_on = registered_on - 1
+        WHERE id = '00000000-0000-0000-0000-000000000001';
+        RAISE EXCEPTION 'An access period ending before registration was accepted';
     EXCEPTION WHEN check_violation THEN
         NULL;
     END;

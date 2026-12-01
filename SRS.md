@@ -131,10 +131,12 @@ Esta normalización deberá reflejarse posteriormente en la fuente de Notion si 
 | **RF-03** | El sistema deberá permitir al usuario autenticado cerrar su sesión. |
 | **RF-40** | El sistema deberá admitir múltiples cuentas activas con correos normalizados únicos y uno de dos perfiles: administrador o técnico. Ambos perfiles tendrán los mismos permisos sobre chatbots, documentos, integración, métricas y configuración. Modificado el 2026-12-01. |
 | **RF-41** | Solo una cuenta de administrador activa deberá poder listar, consultar, crear (con perfil técnico o administrador), activar, desactivar, cambiar el perfil y reemplazar la contraseña de otras cuentas, sin recibir hashes ni tokens. Modificado el 2026-12-01. |
-| **RF-42** | El sistema deberá impedir que una actualización desactive la última cuenta de administrador activa o la cambie a técnico. Modificado el 2026-12-01. |
+| **RF-42** | El sistema deberá impedir que una actualización desactive, cambie a técnico o deje vencida a la última cuenta de administrador activa y vigente. Modificado el 2026-12-01. |
 | **RF-43** | El inicio de sesión deberá emitir un JWT de acceso de corta duración y un refresh token rotatorio almacenado en una cookie protegida. |
 | **RF-44** | El sistema deberá permitir renovar una sesión válida, detectar la reutilización de refresh tokens y revocar la familia comprometida. |
 | **RF-45** | Cerrar sesión, desactivar una cuenta, reemplazar su contraseña o cambiar su perfil deberá revocar inmediatamente las sesiones correspondientes. |
+| **RF-48** | Cada cuenta deberá registrar el nombre de la persona, una fecha de registro (por defecto, el día de creación, editable) y una fecha de finalización opcional, posterior o igual a la de registro. Aprobado el 2026-12-01. |
+| **RF-49** | Una cuenta cuya fecha de finalización ya pasó no podrá iniciar sesión, renovar su sesión ni usar sesiones abiertas; conservará sus datos y un administrador podrá ampliar o quitar esa fecha. Aprobado el 2026-12-01. |
 
 ## 5.2 Gestión y configuración de chatbots
 
@@ -353,11 +355,11 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 **Flujo principal:**
 
 1. El administrador consulta las cuentas registradas.
-2. Crea una cuenta con correo único, contraseña válida y perfil técnico o administrador, o actualiza una cuenta existente.
+2. Abre la ventana «Nueva cuenta» e indica nombre, correo único, contraseña, perfil, fecha de registro y, si corresponde, fecha de finalización; o edita una cuenta existente.
 3. El sistema registra al creador, conserva únicamente el hash de contraseña y devuelve datos públicos.
 4. Si cambia la contraseña o el perfil, o desactiva una cuenta, el sistema revoca todas sus sesiones.
 
-**Requisitos relacionados:** `RF-40`, `RF-41`, `RF-42`, `RF-45`, `RS-02`, `RS-04`, `RS-05`, `RS-15`.
+**Requisitos relacionados:** `RF-40`, `RF-41`, `RF-42`, `RF-45`, `RF-48`, `RF-49`, `RS-02`, `RS-04`, `RS-05`, `RS-15`.
 
 ### Criterios de aceptación
 
@@ -367,6 +369,8 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 - **CA-UC09-04:** Dada una única cuenta de administrador activa, cuando se intenta desactivarla o cambiarla a técnico, entonces el sistema conserva su estado y devuelve un conflicto controlado.
 - **CA-UC09-05:** Dada una cuenta técnica autenticada, cuando intenta consultar o gestionar cuentas mediante la API, entonces recibe 403; el panel no le muestra la sección de cuentas y sí el resto de funciones.
 - **CA-UC09-06:** Dada una cuenta con sesión abierta, cuando un administrador cambia su perfil, entonces sus sesiones se revocan y el nuevo perfil se aplica al volver a iniciar sesión.
+- **CA-UC09-07:** Dada una cuenta con fecha de finalización anterior a hoy, cuando intenta iniciar sesión, renovar la sesión o usar un JWT emitido antes, entonces el sistema deniega el acceso sin revelar el motivo.
+- **CA-UC09-08:** Dada una fecha de finalización anterior a la de registro, cuando se guarda la cuenta, entonces la API la rechaza y el formulario indica el error junto al campo.
 
 ## UC-02 — Gestionar chatbots
 
@@ -602,8 +606,8 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 - **CA-UC08-03:** El sistema deberá permitir consultar los tiempos de respuesta registrados.
 - **CA-UC08-04:** Un usuario no autorizado no deberá acceder a las métricas administrativas.
 - **CA-UC08-05:** Los gráficos y totales deben usar los mismos registros y filtros; se pueden consultar periodos de 7, 30 o 90 días, historial completo o fechas personalizadas inclusivas en UTC.
-- **CA-UC08-06:** Las agrupaciones diaria, semanal y mensual muestran periodos sin consultas como cero y tiempos sin medición como no disponibles; los filtros se conservan en la URL.
-- **CA-UC08-07:** La interfaz permite recuperar fallos de carga, informa rangos inválidos y ofrece una tabla accesible con los valores de los gráficos.
+- **CA-UC08-06:** Al seleccionar un mes calendario, los gráficos muestran todos sus días en UTC. Las consultas se presentan con línea y área, y el tiempo medio con una línea suavizada que se interrumpe donde falta medición. Las agrupaciones diaria, semanal y mensual muestran periodos sin consultas como cero y tiempos sin medición como no disponibles; los filtros se conservan en la URL.
+- **CA-UC08-07:** La interfaz permite recuperar fallos de carga, informa rangos inválidos y ofrece tablas accesibles con los valores de los gráficos de uso y satisfacción. Cada tabla muestra un máximo de 20 periodos por página y permite recorrer todos los periodos filtrados.
 - **CA-UC08-08:** Las ofertas se agrupan por fecha UTC de oferta; participación usa respuestas/ofertas, CSAT usa puntuaciones 4 o 5/respuestas y claridad y resolución usan solo respuestas con esos datos. Sin muestra, la tasa se presenta como no disponible.
 - **CA-UC08-09:** Solo el administrador puede consultar agregados y comentarios paginados; la limpieza de memoria conserva evaluaciones, la limpieza a 90 días borra texto y el borrado del chatbot elimina sus evaluaciones.
 
@@ -614,7 +618,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 | Caso de uso | Requisitos funcionales principales |
 |---|---|
 | **UC-01** Autenticar investigador | RF-01, RF-02, RF-03, RF-43, RF-44, RF-45 |
-| **UC-09** Gestionar cuentas | RF-40, RF-41, RF-42, RF-45 |
+| **UC-09** Gestionar cuentas | RF-40, RF-41, RF-42, RF-45, RF-48, RF-49 |
 | **UC-02** Gestionar chatbots | RF-04, RF-05, RF-06, RF-07 |
 | **UC-03** Configurar chatbot | RF-08, RF-09, RF-11 |
 | **UC-04** Gestionar documentos y RAG | RF-13, RF-14, RF-15, RF-16, RF-17 |
@@ -686,6 +690,7 @@ Además:
 4. **Umbrales de rendimiento y calidad:** resuelto el 2026-11-30. El usuario aprobó los umbrales RNF-16 a RNF-21 (sección 6.1) para la configuración de referencia con Vertex AI. RF-46 (streaming) y RF-47 (fuentes en la respuesta) se implementaron el 2026-11-30; el backend registra `first_token_ms` y `retrieval_ms` en cada consulta. Falta crear el conjunto de 50 preguntas y ejecutar la evaluación de la sección 6.2.
 5. **Alcance de la versión completa:** las funcionalidades adicionales aprobadas deberán documentarse en una revisión posterior de este SRS.
 6. **Perfil técnico:** aprobado el 2026-12-01. Las cuentas del panel tienen perfil administrador o técnico; solo el administrador gestiona cuentas (RF-40 a RF-42, RF-45, RS-15, UC-09). Las cuentas existentes pasan a administrador.
+7. **Datos y vigencia de las cuentas:** aprobado el 2026-12-01. Nombre, fecha de registro editable (hoy por defecto) y fecha de finalización opcional que bloquea el acceso al vencer (RF-48, RF-49, UI-09). La fecha de finalización es el último día de acceso, en UTC.
 
 ---
 
@@ -708,6 +713,7 @@ usabilidad; no añaden otro sistema de analítica ni alteran la arquitectura:
 - UI-06: La vista visual reutiliza el widget real, distingue apariencia de prueba conversacional y conserva fuentes compartidas al quitar una asociación.
 - UI-07: Enlaces, recursos y script generado se verifican mediante recorridos de navegador e integración externa independiente, incluyendo errores y permisos denegados.
 - UI-08 (aprobado el 10 de noviembre de 2026): La carga inicial de chatbots, resumen, métricas, documentos y configuración muestra skeletons acordes al contenido, con anuncio accesible, compatibilidad con ambos temas y movimiento reducido. Los estados vacíos y errores permanecen diferenciados de la carga.
+- UI-09 (aprobado el 1 de diciembre de 2026): «Cuentas» es un módulo propio de la navegación, visible solo para administradores. Lista nombre, correo, perfil, fechas de registro y finalización y estado; crea y edita cada cuenta en una ventana modal accesible por teclado.
 
 La especificación detallada, escenarios y matriz L01–L18 se conservan en
 `openspec/changes/professionalize-frontend-experience/`.
