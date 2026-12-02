@@ -68,7 +68,6 @@ SELECT pg_temp.needs_install('001_initial_schema', ARRAY[
     to_regclass('public.document_chunks') IS NOT NULL,
     to_regclass('public.queries') IS NOT NULL,
     to_regclass('public.users_email_unique_idx') IS NOT NULL,
-    to_regclass('public.auth_sessions_user_id_idx') IS NOT NULL,
     to_regclass('public.auth_sessions_expires_at_idx') IS NOT NULL,
     to_regclass('public.chatbots_created_by_idx') IS NOT NULL,
     to_regclass('public.chatbots_configured_llm_model_id_idx') IS NOT NULL,
@@ -110,7 +109,6 @@ CREATE TABLE auth_sessions (
         CHECK (revoked_at IS NULL OR revoked_at >= created_at)
 );
 
-CREATE INDEX auth_sessions_user_id_idx ON auth_sessions (user_id);
 CREATE INDEX auth_sessions_expires_at_idx ON auth_sessions (expires_at);
 
 CREATE TABLE llm_models (
@@ -566,6 +564,10 @@ CREATE TABLE IF NOT EXISTS widget_origins (
         CHECK (note IS NULL OR length(btrim(note)) BETWEEN 1 AND 120)
 );
 CREATE INDEX IF NOT EXISTS widget_origins_created_by_idx ON widget_origins (created_by);
+
+-- auth_sessions_user_family_idx (user_id, family_id) already serves lookups by
+-- user_id, so the single-column index only cost writes.
+DROP INDEX IF EXISTS auth_sessions_user_id_idx;
 
 INSERT INTO schema_migrations (migration) VALUES ('001_bidachat_schema')
 ON CONFLICT (migration) DO NOTHING;

@@ -50,7 +50,6 @@ class User(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
-        onupdate=func.now(),
     )
     creator: Mapped["User | None"] = relationship(
         remote_side="User.id",

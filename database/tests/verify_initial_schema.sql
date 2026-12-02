@@ -45,6 +45,11 @@ BEGIN
         RAISE EXCEPTION 'users.role must be required and default to technician';
     END IF;
 
+    IF to_regclass('public.auth_sessions_user_family_idx') IS NULL
+        OR to_regclass('public.auth_sessions_user_id_idx') IS NOT NULL THEN
+        RAISE EXCEPTION 'auth_sessions must be indexed by (user_id, family_id) only';
+    END IF;
+
     IF NOT EXISTS (SELECT FROM schema_migrations WHERE migration = '001_bidachat_schema') THEN
         RAISE EXCEPTION 'The consolidated schema version was not recorded';
     END IF;

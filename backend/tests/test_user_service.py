@@ -77,6 +77,9 @@ async def _exercise_users(settings: Settings) -> None:
             await session.commit()
 
         async with database.session() as session:
+            stored = await session.get(User, created_id)
+            assert stored is not None
+            created_at = stored.created_at
             await service.update_user(
                 session,
                 user_id=created_id,
@@ -84,6 +87,13 @@ async def _exercise_users(settings: Settings) -> None:
                 now=now,
             )
             await session.commit()
+
+        async with database.session() as session:
+            # Editing an account keeps its creation time (database-design.md).
+            edited = await session.get(User, created_id)
+            assert edited is not None
+            assert edited.created_at == created_at
+            assert edited.updated_at == now
 
         async with database.session() as session:
             await session.execute(

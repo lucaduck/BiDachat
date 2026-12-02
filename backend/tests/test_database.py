@@ -42,6 +42,12 @@ def test_all_migration_tables_have_models():
     }
 
 
+def test_creation_times_are_never_rewritten_by_updates():
+    for table in User.metadata.tables.values():
+        if "created_at" in table.c:
+            assert table.c.created_at.onupdate is None, table.name
+
+
 @pytest.mark.integration
 def test_persistence_and_transaction_rollback():
     settings = Settings()

@@ -64,15 +64,22 @@ El esquema cumple la **3FN y la FNBC** en sus tablas principales:
 - Proveedores y modelos están separados en `llm_models`.
 - `document_chunks` no repite el chatbot.
 
-Hay tres redundancias deliberadas:
+Hay seis redundancias deliberadas:
 
-| Redundancia                                                           | Por qué se mantiene                                         |
-| --------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `queries.response_time_ms` (derivable de las fechas)                  | Se mide dentro del proceso y simplifica las métricas        |
-| `conversation_messages` copia la pregunta y la respuesta de `queries` | La memoria expira; las consultas se conservan para métricas |
-| `chatbots.widget_settings` en JSON                                    | Se lee y escribe completo; Pydantic lo valida               |
+| Redundancia                                                           | Por qué se mantiene                                                                                    |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `queries.response_time_ms` (derivable de las fechas)                  | Se mide dentro del proceso y simplifica las métricas                                                   |
+| `conversation_messages` copia la pregunta y la respuesta de `queries` | La memoria expira; las consultas se conservan para métricas                                            |
+| `chatbots.widget_settings` en JSON                                    | Se lee y escribe completo; Pydantic lo valida                                                          |
+| `queries.chatbot_id` (coincide con el de su conversación)             | La conversación es opcional y, al expirar, `conversation_id` queda en `NULL`; la métrica no se pierde  |
+| `conversation_feedback.chatbot_id` (ídem)                             | La valoración sobrevive a la conversación, así que necesita su propio chatbot                          |
+| `documents.chatbot_id` junto a `chatbot_documents`                    | No es derivable: identifica al dueño del archivo, mientras que la relación N:M dice quién puede usarlo |
 
 `conversation_feedback.conversation_id` no tiene clave foránea a propósito: así la valoración sobrevive cuando la memoria de la conversación expira.
+
+La base no impone la coincidencia de los `chatbot_id` repetidos; lo hacen los servicios, que siempre los toman de la misma conversación o del mismo chatbot. En diciembre de 2026 se comprobó con los datos reales que no había ninguna fila incoherente: ni consultas, encuestas o mensajes con otro chatbot que su conversación, ni documentos cuyo dueño no los tuviera asociados.
+
+`created_at` solo se escribe al crear la fila; las modificaciones actualizan `updated_at` desde el servicio. Las sesiones se buscan por `(user_id, family_id)`, cuyo índice también sirve para buscar solo por `user_id`.
 
 ## Ciclo de un documento y de una consulta
 
