@@ -49,10 +49,10 @@ jobs:
         working-directory: backend
       - name: Initialize test database
         run: |
-          for migration in database/migrations/*.up.sql; do
-            psql --host 127.0.0.1 --username bidachat --dbname bidachat_test \
-              --set ON_ERROR_STOP=1 --set embedding_dimensions=768 --file "$migration"
-          done
+          psql --host 127.0.0.1 --username bidachat --dbname bidachat_test \
+            --set ON_ERROR_STOP=1 --set embedding_dimensions="$EMBEDDING_DIMENSIONS" \
+            --file database/migrations/001_bidachat_schema.sql \
+            --file database/tests/verify_initial_schema.sql
       - name: Check and test backend
         working-directory: backend
         run: |

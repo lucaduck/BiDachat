@@ -102,6 +102,11 @@
       .message-rich code { padding: 1px 3px; }
       .message-rich pre { padding: 8px; overflow-x: auto; white-space: pre; }
       .message-rich hr { border: 0; border-top: 1px solid var(--w-border); }
+      .message-sources { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--w-border); color: var(--w-muted); font-size: 12px; line-height: 1.45; }
+      .message-sources p { margin: 0 0 4px; font-weight: 700; color: var(--w-text); }
+      .message-sources ol { margin: 0; padding: 0; list-style: none; }
+      .message-sources li + li { margin-top: 2px; }
+      .message-incomplete { margin-top: 8px; color: var(--w-danger); font-size: 12px; }
       .message img { display: block; max-width: 190px; max-height: 145px; margin-bottom: 8px; border-radius: 7px; object-fit: contain; }
       .feedback { align-self: flex-start; max-width: 95%; padding: 9px 11px; border: 1px solid #d5e9ef; border-radius: 9px; background: #eef8fb; color: #24586c; font-size: 12px; }
       .feedback-error { border-color: var(--w-border); background: var(--w-danger-bg); color: var(--w-danger); }
@@ -291,10 +296,12 @@
     return data.token;
   }
 
-  async function sendQuery(payload, signal) {
+  // RF-46: the answer arrives as Server-Sent Events (start, delta, done, error).
+  // A backend without streaming answers with plain JSON, which is still accepted.
+  async function sendQuery(payload, signal, onDelta) {
     const response = await fetch(`${apiBase.replace(/\/$/, "")}/chatbots/${chatbotId}/queries`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream, application/json" },
       body: JSON.stringify(payload),
       signal,
     });
@@ -302,7 +309,31 @@
       const failure = await response.json().catch(() => null);
       throw new Error(typeof failure?.detail === "string" ? failure.detail : `Error ${response.status}`);
     }
-    return response.json();
+    if (!(response.headers.get("content-type") || "").includes("text/event-stream") || !response.body) return response.json();
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value.replace(/\r\n?/g, "\n");
+      let boundary;
+      while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+        const block = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        let name = "message";
+        let data = "";
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event:")) name = line.slice(6).trim();
+          else if (line.startsWith("data:")) data += line.slice(5).trim();
+        }
+        if (!data) continue;
+        const event = JSON.parse(data);
+        if (name === "delta") onDelta(event.text || "");
+        else if (name === "done") return event;
+        else if (name === "error") throw new Error(event.detail || "La respuesta se interrumpió.");
+      }
+    }
+    throw new Error("La respuesta se interrumpió.");
   }
 
   async function sendSurvey(path, payload) {
@@ -485,6 +516,38 @@
     return row;
   }
 
+  // RF-47: list the chatbot documents the answer cites as [n].
+  function showSources(row, sources) {
+    const bubble = row.querySelector(".message");
+    bubble.querySelector(".message-sources")?.remove();
+    if (!Array.isArray(sources) || !sources.length) return;
+    const block = document.createElement("div");
+    block.className = "message-sources";
+    const title = document.createElement("p");
+    title.textContent = "Fuentes";
+    const list = document.createElement("ol");
+    // Several cited fragments can come from the same document and page.
+    const groups = new Map();
+    for (const source of sources) {
+      const label = `${source.document}${source.page ? `, p. ${source.page}` : ""}`;
+      groups.set(label, [...(groups.get(label) || []), source.reference]);
+    }
+    for (const [label, references] of groups) {
+      const item = document.createElement("li");
+      item.textContent = `[${references.join(", ")}] ${label}`;
+      list.append(item);
+    }
+    block.append(title, list);
+    bubble.append(block);
+  }
+
+  function updateAssistantMessage(row, content) {
+    const text = row.querySelector(".message-rich");
+    text.replaceChildren();
+    renderAssistantText(text, content);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
   function clearAttachment() {
     attachment = null;
     fileInput.value = "";
@@ -664,6 +727,8 @@
     const image = attachment;
     const generation = identityGeneration;
     let submittedMessage = null;
+    let answerRow = null;
+    let answerText = "";
     sending = true;
     newConversationButton.disabled = true;
     panel.setAttribute("aria-busy", "true");
@@ -692,10 +757,20 @@
       }
       if (generation !== identityGeneration) return;
       activeRequest = new AbortController();
-      const result = await sendQuery(payload, activeRequest.signal);
+      const result = await sendQuery(payload, activeRequest.signal, (text) => {
+        if (generation !== identityGeneration) return;
+        answerText += text;
+        if (!answerRow) {
+          if (!answerText.trim()) return;
+          feedback.remove();
+          answerRow = addMessage(answerText, "assistant");
+        } else updateAssistantMessage(answerRow, answerText);
+      });
       if (generation !== identityGeneration) return;
       feedback.remove();
-      addMessage(result.answer, "assistant");
+      if (answerRow) updateAssistantMessage(answerRow, result.answer);
+      else answerRow = addMessage(result.answer, "assistant");
+      showSources(answerRow, result.sources);
       if (storeConversationId(result.conversation_id)) {
         completedAnswers = 0;
         setStatus("La conversación anterior venció. Se inició una nueva conversación.");
@@ -706,8 +781,18 @@
       recordActivity();
     } catch (error) {
       if (generation !== identityGeneration) return;
-      submittedMessage?.remove();
       const message = error instanceof TypeError || error instanceof SyntaxError ? "Revisa la conexión y que este sitio esté autorizado para usar el chatbot." : error instanceof Error ? error.message : "Inténtalo nuevamente.";
+      if (answerRow) {
+        // CA-UC06-17: keep the text that already arrived and say it is incomplete.
+        const notice = document.createElement("p");
+        notice.className = "message-incomplete";
+        notice.setAttribute("role", "status");
+        notice.textContent = `Respuesta incompleta. ${message}`;
+        answerRow.querySelector(".message").append(notice);
+        questionInput.value = question;
+        return;
+      }
+      submittedMessage?.remove();
       if (feedback.isConnected) {
         feedback.classList.add("feedback-error");
         feedback.textContent = `No se pudo obtener una respuesta. ${message}`;

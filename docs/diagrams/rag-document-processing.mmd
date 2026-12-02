@@ -1,0 +1,38 @@
+---
+title: Procesamiento de una fuente para RAG
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    fontFamily: "Arial, sans-serif"
+    primaryTextColor: "#163247"
+    lineColor: "#526a7e"
+  flowchart:
+    curve: linear
+---
+flowchart LR
+    upload([Investigador sube<br/>una fuente]) --> validate{¿Tipo y tamaño<br/>permitidos?}
+    validate -- No --> rejected([Rechazada<br/>sin guardar])
+    validate -- Sí --> stored[Archivo en volumen privado<br/>documento en estado pending]
+    stored --> processing[Estado processing]
+    processing --> kind{¿Es imagen?}
+    kind -- No --> text[Extraer texto<br/>PDF · DOCX · TXT · CSV]
+    kind -- Sí --> vision[Modelo de visión<br/>describe la imagen]
+    text --> split[Dividir en fragmentos<br/>1200 caracteres · solape 150]
+    vision --> split
+    split --> embed[Generar embeddings<br/>vector de 768 dimensiones]
+    embed --> save[(document_chunks<br/>PostgreSQL + pgvector)]
+    save --> ready([Estado ready<br/>disponible para el chatbot])
+
+    text -. error .-> failed([Estado failed<br/>con código de error])
+    vision -. error .-> failed
+    embed -. error .-> failed
+
+    classDef step fill:#e7f6fa,stroke:#0aa8c6,color:#163247,stroke-width:1.5px;
+    classDef decision fill:#fff6e5,stroke:#865414,color:#163247,stroke-width:1.5px;
+    classDef ok fill:#e9f7f1,stroke:#087356,color:#163247,stroke-width:1.5px;
+    classDef bad fill:#fdecec,stroke:#b42318,color:#163247,stroke-width:1.5px;
+    class stored,processing,text,vision,split,embed,save step;
+    class validate,kind decision;
+    class upload,ready ok;
+    class rejected,failed bad;

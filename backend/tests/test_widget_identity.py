@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_database_session
+from app.api.dependencies import get_database
 from app.api.queries import _requests
 from app.core.config import Settings
 from app.main import create_app
@@ -19,6 +19,7 @@ from app.services.widget_identity_service import (
     scoped_signing_key,
     verify_widget_identity,
 )
+from tests.conversation_fakes import fake_database, streamed
 
 
 def make_token(key: bytes, subject: str, expiry: int) -> str:
@@ -132,8 +133,8 @@ def test_invalid_identity_fails_before_query_and_valid_identity_reaches_service(
             conversation_id=uuid4(),
         )
 
-    app.dependency_overrides[get_database_session] = fake_session
-    monkeypatch.setattr(ConversationService, "ask", fake_ask)
+    app.dependency_overrides[get_database] = fake_database()
+    monkeypatch.setattr(ConversationService, "ask_stream", streamed(fake_ask))
     key = scoped_signing_key(settings, bot, origin)
     expiry = int(datetime.now(UTC).timestamp()) + 300
     token = make_token(key, "b" * 64, expiry)

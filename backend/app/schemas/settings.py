@@ -13,5 +13,6 @@ class SystemSettingsResponse(BaseModel):
     vision_provider: str
     vision_model: str
     document_max_size_bytes: int
-    session_ttl_minutes: int
+    jwt_access_ttl_minutes: int
+    jwt_refresh_ttl_minutes: int
     widget_allowed_origins: list[str]

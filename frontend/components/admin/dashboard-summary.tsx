@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Alert, EmptyState, LoadingState } from "@/components/ui/status";
+import { Alert, EmptyState } from "@/components/ui/status";
+import { SkeletonState } from "@/components/ui/skeleton";
 import { listDocuments } from "@/services/document-service";
 import { getMetrics } from "@/services/metrics-service";
 import { UsageCharts } from "./usage-charts";
@@ -120,7 +121,7 @@ export function DashboardSummary({
         </Alert>
       ) : null}
       {!error && !summary ? (
-        <LoadingState label="Cargando documentos y métricas…" />
+        <SkeletonState variant="metrics" label="Cargando documentos y métricas…" />
       ) : null}
       {summary ? (
         <>

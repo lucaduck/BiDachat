@@ -53,6 +53,7 @@ def test_settings_return_configuration_without_secrets():
         "vision_provider",
         "vision_model",
         "document_max_size_bytes",
-        "session_ttl_minutes",
+        "jwt_access_ttl_minutes",
+        "jwt_refresh_ttl_minutes",
         "widget_allowed_origins",
     }

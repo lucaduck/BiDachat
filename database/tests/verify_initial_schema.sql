@@ -18,7 +18,13 @@ BEGIN
             'chatbots',
             'documents',
             'document_chunks',
-            'queries'
+            'queries',
+            'login_attempts',
+            'chatbot_documents',
+            'conversations',
+            'conversation_messages',
+            'conversation_feedback',
+            'widget_origins'
         ]
     ) AS expected_table
     WHERE to_regclass('public.' || expected_table) IS NULL;
@@ -30,20 +36,63 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') THEN
         RAISE EXCEPTION 'The vector extension is not installed';
     END IF;
+
+    IF NOT EXISTS (
+        SELECT FROM information_schema.columns
+        WHERE table_name = 'users' AND column_name = 'role'
+            AND is_nullable = 'NO' AND column_default LIKE '''technician''%'
+    ) THEN
+        RAISE EXCEPTION 'users.role must be required and default to technician';
+    END IF;
+
+    IF to_regclass('public.auth_sessions_user_family_idx') IS NULL
+        OR to_regclass('public.auth_sessions_user_id_idx') IS NOT NULL THEN
+        RAISE EXCEPTION 'auth_sessions must be indexed by (user_id, family_id) only';
+    END IF;
+
+    IF NOT EXISTS (SELECT FROM schema_migrations WHERE migration = '001_bidachat_schema') THEN
+        RAISE EXCEPTION 'The consolidated schema version was not recorded';
+    END IF;
 END
 $$;
 
-INSERT INTO users (id, email, password_hash)
+INSERT INTO users (id, email, password_hash, full_name)
 VALUES (
     '00000000-0000-0000-0000-000000000001',
     'researcher@example.org',
-    'test-hash'
+    'test-hash',
+    'Researcher'
 );
 
-INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)
+DO $$
+BEGIN
+    BEGIN
+        UPDATE users SET role = 'owner'
+        WHERE id = '00000000-0000-0000-0000-000000000001';
+        RAISE EXCEPTION 'An unknown account role was accepted';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+END
+$$;
+
+DO $$
+BEGIN
+    BEGIN
+        UPDATE users SET access_ends_on = registered_on - 1
+        WHERE id = '00000000-0000-0000-0000-000000000001';
+        RAISE EXCEPTION 'An access period ending before registration was accepted';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+END
+$$;
+
+INSERT INTO auth_sessions (id, user_id, family_id, refresh_token_hash, expires_at)
 VALUES (
     '60000000-0000-0000-0000-000000000001',
     '00000000-0000-0000-0000-000000000001',
+    '60000000-0000-0000-0000-000000000010',
     'test-token-hash',
     now() + interval '1 hour'
 );
@@ -159,10 +208,11 @@ VALUES (
 DO $$
 BEGIN
     BEGIN
-        INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)
+        INSERT INTO auth_sessions (id, user_id, family_id, refresh_token_hash, expires_at)
         VALUES (
             '60000000-0000-0000-0000-000000000002',
             '00000000-0000-0000-0000-000000000001',
+            '60000000-0000-0000-0000-000000000010',
             'invalid-session',
             now() - interval '1 hour'
         );

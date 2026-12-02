@@ -8,7 +8,7 @@ for (const theme of ["light", "dark"] as const) {
     page,
   }) => {
     await prepare(page, { theme });
-    await page.goto("/?view=Chatbots");
+    await page.goto("/chatbots");
     await expect(
       page.locator(".chatbot-activity-card").first().locator("dd").first(),
     ).toHaveText("20");
@@ -74,7 +74,7 @@ test("panel activity failures recover and the create tile works", async ({ page 
   await page.route("**/api/v1/chatbots/*/metrics", (route) =>
     route.fulfill({ status: 503, json: { detail: "Fixture service unavailable" } }),
   );
-  await page.goto("/?view=Chatbots");
+  await page.goto("/chatbots");
   await expect(
     page.getByText("No se pudo cargar la actividad.", { exact: false }),
   ).toBeVisible();
@@ -88,7 +88,7 @@ test("panel activity failures recover and the create tile works", async ({ page 
   ).toHaveText("20");
   await page.getByRole("button", { name: "Crear nuevo chatbot", exact: false }).click();
   await expect(page.getByLabel("Nombre del chatbot")).toBeVisible();
-  await expect(page).toHaveURL(/mode=create/);
+  await expect(page).toHaveURL(/\/chatbots\/new/);
 });
 
 test("mobile navigation remains below the logo and does not overlap logout", async ({
@@ -96,7 +96,7 @@ test("mobile navigation remains below the logo and does not overlap logout", asy
 }) => {
   await prepare(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?view=Chatbots");
+  await page.goto("/chatbots");
   await page.getByRole("button", { name: "Menú", exact: true }).click();
   const brand = await page.locator(".sidebar-heading").boundingBox();
   const navigation = await page.locator(".sidebar-nav").boundingBox();
@@ -109,7 +109,7 @@ test("theme switch swaps both exact circuit logo files and persists on refresh",
   page,
 }) => {
   await prepare(page, { theme: "light" });
-  await page.goto("/?view=Chatbots");
+  await page.goto("/chatbots");
   for (const root of [".sidebar .brand", ".banner-brand"])
     await expect(page.locator(`${root} img:visible`)).toHaveAttribute(
       "src",

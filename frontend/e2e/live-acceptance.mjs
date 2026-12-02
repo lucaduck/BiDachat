@@ -19,7 +19,12 @@ const record = (caseId, value) => {
   console.log(caseId + ": passed");
 };
 try {
-  await page.goto("http://127.0.0.1:3000/?view=Chatbots&mode=create");
+  page.on("response", async (response) => {
+    if (!/\/api\/v1\/auth\/(login|refresh)$/.test(new URL(response.url()).pathname))
+      return;
+    if (response.ok()) auth = (await response.json()).access_token;
+  });
+  await page.goto("http://127.0.0.1:3000/chatbots/new");
   await page.getByLabel("Correo institucional").fill(credentials.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();
@@ -30,7 +35,7 @@ try {
   await page.getByRole("button", { name: "Siguiente paso" }).click();
   const modelsResponse = await page.request.get(`${api}/llm-models`, {
     headers: {
-      Authorization: `Bearer ${await page.evaluate(() => JSON.parse(localStorage.getItem("bidachat-session")).accessToken)}`,
+      Authorization: `Bearer ${auth}`,
     },
   });
   const selectedModel = (await modelsResponse.json()).find(
@@ -52,9 +57,6 @@ try {
   await writeFile(
     process.env.BIDACHAT_QA_CREDENTIALS ?? "/tmp/bidachat-ui-qa/credentials.json",
     JSON.stringify(credentials),
-  );
-  auth = await page.evaluate(
-    () => JSON.parse(localStorage.getItem("bidachat-session")).accessToken,
   );
   record("live-create", { botId: id });
   await page.locator("#wizard-document").setInputFiles({

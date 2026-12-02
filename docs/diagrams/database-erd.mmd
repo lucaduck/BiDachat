@@ -1,0 +1,111 @@
+---
+title: Modelo de datos de BIDACHAT (database/migrations/001_bidachat_schema.sql)
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    fontFamily: "Arial, sans-serif"
+    primaryTextColor: "#163247"
+    lineColor: "#526a7e"
+---
+erDiagram
+    users ||--o{ auth_sessions : "inicia"
+    users |o--o{ users : "crea"
+    users ||--o{ chatbots : "crea"
+    llm_models ||--o{ chatbots : "configura"
+    llm_models ||--o{ queries : "ejecuta"
+    chatbots ||--o{ documents : "origen de"
+    chatbots ||--o{ chatbot_documents : "usa"
+    documents ||--o{ chatbot_documents : "compartido en"
+    documents ||--o{ document_chunks : "se divide en"
+    chatbots ||--o{ conversations : "atiende"
+    chatbots ||--o{ queries : "recibe"
+    conversations |o--o{ queries : "agrupa"
+    conversations ||--o{ conversation_messages : "recuerda"
+    queries |o--o{ conversation_messages : "produce"
+    chatbots ||--o{ conversation_feedback : "evaluado en"
+
+    users {
+        uuid id PK
+        text email UK
+        text password_hash
+        boolean is_active
+        uuid created_by FK
+    }
+    auth_sessions {
+        uuid id PK
+        uuid user_id FK
+        uuid family_id
+        text refresh_token_hash UK
+        uuid replaced_by_id FK
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
+    login_attempts {
+        text key PK
+        int failed_attempts
+        timestamptz window_started_at
+    }
+    llm_models {
+        uuid id PK
+        text provider
+        text model
+    }
+    chatbots {
+        uuid id PK
+        uuid created_by FK
+        uuid configured_llm_model_id FK
+        text name
+        text behavior_instructions
+        json widget_settings
+    }
+    documents {
+        uuid id PK
+        uuid chatbot_id FK
+        text original_filename
+        text storage_key UK
+        text status
+        text embedding_model
+    }
+    chatbot_documents {
+        uuid chatbot_id PK
+        uuid document_id PK
+    }
+    document_chunks {
+        uuid id PK
+        uuid document_id FK
+        int chunk_index
+        text content
+        vector embedding
+    }
+    conversations {
+        uuid id PK
+        uuid chatbot_id FK
+        text origin
+        text identity_hash
+        timestamptz expires_at
+    }
+    conversation_messages {
+        uuid id PK
+        uuid conversation_id FK
+        uuid query_id FK
+        text role
+        text content
+    }
+    queries {
+        uuid id PK
+        uuid chatbot_id FK
+        uuid executed_llm_model_id FK
+        uuid conversation_id FK
+        text question
+        text status
+        bigint response_time_ms
+    }
+    conversation_feedback {
+        uuid id PK
+        uuid chatbot_id FK
+        uuid conversation_id UK
+        smallint satisfaction_score
+        text resolution
+        smallint clarity_score
+    }

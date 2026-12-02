@@ -49,6 +49,7 @@ async def _exercise_memory(settings: Settings) -> None:
             session.add_all(
                 [
                     User(
+                        full_name="QA account",
                         id=user_id,
                         email=f"memory-{user_id}@bidachat.test",
                         password_hash="test-hash",

@@ -10,6 +10,7 @@ from app.models.llm_model import LlmModel
 from app.models.login_attempt import LoginAttempt
 from app.models.query import Query
 from app.models.user import User
+from app.models.widget_origin import WidgetOrigin
 
 __all__ = [
     "AuthSession",
@@ -24,4 +25,5 @@ __all__ = [
     "LoginAttempt",
     "Query",
     "User",
+    "WidgetOrigin",
 ]

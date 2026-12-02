@@ -14,7 +14,7 @@ from app.models import Chatbot, LlmModel, Query, User
 
 @pytest.mark.integration
 def test_metrics_charts_filters_isolation_validation_and_authorization():
-    settings = Settings(session_ttl_minutes=60)
+    settings = Settings()
     if settings.database_url is None:
         pytest.skip("DATABASE_URL is not configured")
     asyncio.run(_exercise_metrics(settings))
@@ -33,6 +33,7 @@ async def _exercise_metrics(settings):
                 session.add_all(
                     [
                         User(
+                            full_name="QA account",
                             id=user_id,
                             email=email,
                             password_hash=hash_password(password),

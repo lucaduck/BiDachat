@@ -19,21 +19,27 @@ sin imagen conserva el comportamiento normal del campo. La captura requiere
 un contexto seguro (HTTPS o localhost) y soporte de `getDisplayMedia`.
 El frontend
 Docker publica el script en `/bidachat-widget.js` y una prueba en
-`/widget-example.html`. En una página externa, agrega su origen a
-`WIDGET_ALLOWED_ORIGINS` y usa la URL pública HTTPS del frontend en `src`.
+`/widget-example.html`. En una página externa, autoriza su origen en el panel
+(**Configuración → Orígenes externos autorizados → Agregar origen**) y usa la URL
+pública HTTPS del frontend en `src`.
 El script no contiene claves ni accede a la base de datos o al proveedor LLM.
 
-La lista debe incluir también el origen del panel para usar la vista previa.
-Una lista vacía bloquea todas las consultas públicas. El backend exige un único
+La lista autorizada suma dos fuentes (RF-50, RS-10):
+
+- **Fijos:** `WIDGET_ALLOWED_ORIGINS` en el `.env` del backend. Debe incluir el
+  origen del panel para usar la vista previa. El panel los muestra, pero no los
+  puede quitar; cambiarlos exige recrear el backend con
+  `docker compose up -d --force-recreate --no-deps backend`.
+- **Gestionados:** los que un administrador agrega o quita en el panel. Se aplican
+  al instante, sin reiniciar ni recompilar, y se guardan en `widget_origins`.
+
+Sin ningún origen autorizado se bloquean todas las consultas públicas. El backend exige un único
 encabezado `Origin` con coincidencia exacta; rechaza su ausencia, `null`, rutas,
 subdominios no registrados y valores múltiples antes de consultar datos o IA.
-Las entradas de configuración se normalizan (dominio, puerto predeterminado y
-barra final), pero no se admiten comodines. En producción use los orígenes HTTPS
-reales; no copie los valores localhost del ejemplo de desarrollo.
-
-Después de cambiar el `.env`, recree el backend con
-`docker compose up -d --force-recreate --no-deps backend` (o el Compose de producción).
-CORS y la validación usan la misma configuración. Los clientes de API fuera del
+Los orígenes se normalizan (dominio, puerto predeterminado y barra final), pero
+no se admiten comodines ni rutas. En producción el panel solo acepta orígenes
+HTTPS, salvo `localhost`; no copies los valores localhost del ejemplo de desarrollo.
+CORS y la validación usan la misma lista. Los clientes de API fuera del
 navegador también deben enviar un origen permitido, pero pueden falsificarlo:
 esta lista no reemplaza autenticación, identidad firmada ni límites de consumo.
 
@@ -50,9 +56,16 @@ al chatbot o al proveedor de IA configurado.
 
 Las respuestas del asistente se presentan con párrafos, listas, énfasis y bloques
 de código cuando el modelo los devuelve. El widget construye estos elementos
-como nodos de texto seguros; no interpreta HTML recibido del modelo. La API no
-envía referencias documentales en la respuesta actual, por lo que el widget no
-presenta una atribución de fuente sin datos verificables.
+como nodos de texto seguros; no interpreta HTML recibido del modelo.
+
+La respuesta aparece mientras se genera: el widget pide `text/event-stream` y
+muestra cada fragmento al llegar (RF-46). Si el servidor responde con JSON, la
+muestra completa al final. Si la conexión falla a mitad, conserva el texto
+recibido, marca «Respuesta incompleta» y devuelve la pregunta al campo. Al
+terminar, lista bajo la respuesta las **Fuentes** que el modelo citó con `[n]`,
+agrupadas por documento y página, por ejemplo «[1, 2] ventas.pdf, p. 3» (RF-47).
+Solo se muestran citas que corresponden a fragmentos realmente recuperados. El
+formato de los eventos está en [Rutas de la API](../docs/api-routes.md).
 
 La apariencia usa `data-primary-color` (color hexadecimal) y `data-icon`.
 Los iconos admitidos son `bot`, `chat`, `chart`, `book`, `sparkles` y `headset`.
@@ -60,6 +73,6 @@ El editor genera estos atributos a partir de la selección guardada.
 
 ## Memoria e identidad del sitio
 
-El widget ofrece **Nueva conversación** y reinicia por inactividad; el valor inicial es 30 minutos y se ajusta con `data-idle-minutes` (1–1440). La integración opcional con sitios que autentican visitantes se configura con `data-identity-endpoint`. Consulte la [guía de memoria e identidad](../docs/conversation-memory.md) antes de activar esta opción.
+El widget ofrece **Nueva conversación** y reinicia por inactividad; el valor inicial es 30 minutos y se ajusta con `data-idle-minutes` (1–1440). La integración opcional con sitios que autentican visitantes se configura con `data-identity-endpoint`. Consulte la [guía de memoria e identidad](../docs/conversations.md) antes de activar esta opción.
 
-Después de una respuesta completada, **Finalizar conversación** registra una oferta y abre un cuestionario voluntario. La puntuación de satisfacción (1–5) es obligatoria solo si se envía; resolución, claridad y comentario son opcionales. **Omitir** inicia una nueva conversación sin valoración. Un error de red mantiene los datos seleccionados para reintentar. **Cerrar asistente** oculta el panel y mantiene el formulario. La vista de apariencia del editor no envía encuestas. El flujo usa las rutas REST `survey-offers` y `survey-responses` con el mismo origen e identidad de la conversación; consulta la [guía de satisfacción](../docs/conversation-satisfaction.md).
+Después de una respuesta completada, **Finalizar conversación** registra una oferta y abre un cuestionario voluntario. La puntuación de satisfacción (1–5) es obligatoria solo si se envía; resolución, claridad y comentario son opcionales. **Omitir** inicia una nueva conversación sin valoración. Un error de red mantiene los datos seleccionados para reintentar. **Cerrar asistente** oculta el panel y mantiene el formulario. La vista de apariencia del editor no envía encuestas. El flujo usa las rutas REST `survey-offers` y `survey-responses` con el mismo origen e identidad de la conversación; consulta la [guía de satisfacción](../docs/conversations.md#encuesta-de-satisfacción).

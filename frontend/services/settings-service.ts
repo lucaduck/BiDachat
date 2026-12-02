@@ -11,7 +11,8 @@ export type SystemSettings = {
   vision_provider: "ollama" | "gemini" | "openai" | "openrouter" | "vertex";
   vision_model: string;
   document_max_size_bytes: number;
-  session_ttl_minutes: number;
+  jwt_access_ttl_minutes: number;
+  jwt_refresh_ttl_minutes: number;
   widget_allowed_origins: string[];
 };
 

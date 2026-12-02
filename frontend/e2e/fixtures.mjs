@@ -1,3 +1,11 @@
+export const viewPaths = {
+  Resumen: "/",
+  Chatbots: "/chatbots",
+  Documentos: "/documents",
+  Métricas: "/metrics",
+  Configuración: "/settings",
+  Cuentas: "/accounts",
+};
 export const ids = [
   "11111111-1111-4111-8111-111111111111",
   "22222222-2222-4222-8222-222222222222",
@@ -97,30 +105,38 @@ export const satisfaction = (id) => ({
 });
 export async function prepare(
   page,
-  { theme = "light", empty = false, authenticated = true } = {},
+  { theme = "light", empty = false, authenticated = true, role = "administrator" } = {},
 ) {
   await page.addInitScript(
-    ({ theme, authenticated }) => {
+    ({ theme }) => {
       if (window.top !== window) return;
       if (!sessionStorage.getItem("bidachat-qa-theme-initialized")) {
         localStorage.setItem("bidachat-theme", theme);
         sessionStorage.setItem("bidachat-qa-theme-initialized", "true");
       }
-      if (authenticated)
-        localStorage.setItem(
-          "bidachat-session",
-          JSON.stringify({
-            accessToken: "isolated-qa-fixture",
-            expiresAt: new Date(Date.now() + 3600000).toISOString(),
-          }),
-        );
     },
-    { theme, authenticated },
+    { theme },
   );
   const state = {
     bots: empty ? [] : structuredClone(bots),
     sources: new Map(ids.map((id) => [id, [{ ...source, chatbot_id: id }]])),
     queries: 0,
+    origins: [],
+    users: [
+      {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        full_name: "Ana Torres",
+        email: "qa@example.test",
+        role: "administrator",
+        is_active: true,
+        registered_on: "2026-10-01",
+        access_ends_on: null,
+        access_expired: false,
+        created_by: null,
+        created_at: "2026-10-01T12:00:00Z",
+        updated_at: "2026-10-01T12:00:00Z",
+      },
+    ],
   };
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request(),
@@ -128,11 +144,20 @@ export async function prepare(
       path = url.pathname.replace("/api/v1", ""),
       method = req.method();
     let body = {};
-    if (path === "/auth/login")
+    if (path === "/auth/refresh") {
+      if (!authenticated) return route.fulfill({ status: 401 });
       body = {
         access_token: "isolated-qa-fixture",
         token_type: "bearer",
         expires_at: new Date(Date.now() + 3600000).toISOString(),
+        role,
+      };
+    } else if (path === "/auth/login")
+      body = {
+        access_token: "isolated-qa-fixture",
+        token_type: "bearer",
+        expires_at: new Date(Date.now() + 3600000).toISOString(),
+        role,
       };
     else if (path === "/auth/logout") return route.fulfill({ status: 204 });
     else if (path === "/llm-models")
@@ -164,10 +189,45 @@ export async function prepare(
         embedding_model: "nomic-embed-text",
         embedding_dimensions: 768,
         document_max_size_bytes: 20971520,
-        session_ttl_minutes: 120,
+        jwt_access_ttl_minutes: 15,
+        jwt_refresh_ttl_minutes: 10080,
         widget_allowed_origins: ["http://127.0.0.1:4173"],
       };
-    else if (path === "/documents") body = [source];
+    else if (path === "/users") {
+      if (method === "POST") {
+        const payload = req.postDataJSON();
+        delete payload.password;
+        body = {
+          ...state.users[0],
+          ...payload,
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          role: payload.role ?? "technician",
+          created_by: state.users[0].id,
+        };
+        state.users.push(body);
+      } else body = state.users;
+    } else if (path.startsWith("/users/") && method === "PUT") {
+      const user = state.users.find((item) => path.endsWith(item.id));
+      const changes = req.postDataJSON();
+      delete changes.password;
+      Object.assign(user, changes);
+      body = user;
+    } else if (path === "/widget-origins") {
+      if (method === "POST") {
+        const payload = req.postDataJSON();
+        body = {
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          origin: payload.origin.trim().replace(/\/$/, "").toLowerCase(),
+          note: payload.note,
+          created_by: state.users[0].id,
+          created_at: "2026-12-02T12:00:00Z",
+        };
+        state.origins.push(body);
+      } else body = state.origins;
+    } else if (path.startsWith("/widget-origins/") && method === "DELETE") {
+      state.origins = state.origins.filter((item) => !path.endsWith(item.id));
+      return route.fulfill({ status: 204 });
+    } else if (path === "/documents") body = [source];
     else if (path === "/chatbots") {
       if (method === "POST") {
         const p = req.postDataJSON();

@@ -4,22 +4,59 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
-import { Alert, LoadingState } from "@/components/ui/status";
+import { Alert } from "@/components/ui/status";
+import { SkeletonState } from "@/components/ui/skeleton";
 import { listLlmModels } from "@/services/chatbot-service";
 import { getSystemSettings, type SystemSettings } from "@/services/settings-service";
 import { getWidgetSettings, integrationScript } from "@/services/widget-settings";
-import type { Chatbot, LlmModel } from "@/types/api";
+import type { AccountRole, Chatbot, LlmModel } from "@/types/api";
+import { WidgetOrigins } from "./widget-origins";
 
 type Props = {
   token: string;
   chatbots: Chatbot[];
+  role: AccountRole | null;
   onApiError: (error: unknown) => void;
   onManageChatbots: () => void;
 };
 
+function formatDuration(minutes: number) {
+  if (minutes % 1440 === 0) {
+    const days = minutes / 1440;
+    return `${days} ${days === 1 ? "día" : "días"}`;
+  }
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return `${hours} ${hours === 1 ? "hora" : "horas"}`;
+  }
+  return `${minutes} min`;
+}
+
+/** Status with icon and text, so colour is never the only signal. */
+function ConfigStatus({
+  ready,
+  readyLabel = "Configurada",
+  missingLabel = "Sin configurar",
+  blocking = false,
+}: Readonly<{
+  ready: boolean;
+  readyLabel?: string;
+  missingLabel?: string;
+  blocking?: boolean;
+}>) {
+  const tone = ready ? "ready" : blocking ? "blocking" : "missing";
+  return (
+    <span className="config-status" data-tone={tone}>
+      <Icon name={ready ? "check" : blocking ? "alert" : "close"} />
+      {ready ? readyLabel : missingLabel}
+    </span>
+  );
+}
+
 export function SettingsPanel({
   token,
   chatbots,
+  role,
   onApiError,
   onManageChatbots,
 }: Readonly<Props>) {
@@ -83,13 +120,15 @@ export function SettingsPanel({
         </button>
       </Alert>
     );
-  if (!configuration) return <LoadingState label="Cargando configuración…" />;
+  if (!configuration)
+    return <SkeletonState variant="form" label="Cargando configuración…" />;
 
   return (
     <div className="settings-panel">
       <p className="settings-help">
         Estos ajustes reflejan la configuración actual del servidor. Las credenciales y
-        los parámetros del despliegue los administra el responsable técnico.
+        los parámetros del despliegue se cambian en el servidor; los orígenes externos
+        del widget se gestionan en esta página.
       </p>
       <section className="settings-section" aria-labelledby="settings-models">
         <div className="section-heading">
@@ -105,35 +144,32 @@ export function SettingsPanel({
           <div>
             <dt>Credencial de Gemini</dt>
             <dd>
-              {configuration.gemini_configured
-                ? "Configurada"
-                : "Pendiente de configurar"}
+              <ConfigStatus ready={configuration.gemini_configured} />
             </dd>
           </div>
           <div>
             <dt>Credencial de OpenAI</dt>
             <dd>
-              {configuration.openai_configured
-                ? "Configurada"
-                : "Pendiente de configurar"}
+              <ConfigStatus ready={configuration.openai_configured} />
             </dd>
           </div>
           <div>
             <dt>Credencial de OpenRouter</dt>
             <dd>
-              {configuration.openrouter_configured
-                ? "Configurada"
-                : "Pendiente de configurar"}
+              <ConfigStatus ready={configuration.openrouter_configured} />
+            </dd>
+          </div>
+          <div>
+            <dt>Vertex AI</dt>
+            <dd>
+              <ConfigStatus
+                ready={configuration.vertex_configured}
+                readyLabel="Habilitado mediante LiteLLM"
+                missingLabel="Deshabilitado"
+              />
             </dd>
           </div>
         </dl>
-        <p className="field-hint">
-          Vertex AI:{" "}
-          {configuration.vertex_configured
-            ? "Configurado mediante LiteLLM"
-            : "Deshabilitado"}
-          .
-        </p>
         <p className="field-hint">
           Una credencial configurada no confirma la disponibilidad del proveedor.
         </p>
@@ -244,25 +280,12 @@ export function SettingsPanel({
         ) : (
           <p>Crea un chatbot desde «Chatbots» para obtener su código de integración.</p>
         )}
-        <div className="settings-origins-heading">
-          <div>
-            <h3>Orígenes externos autorizados</h3>
-            <p>Sitios desde los que se permite usar el widget.</p>
-          </div>
-          <span>{configuration.widget_allowed_origins.length} autorizados</span>
-        </div>
-        {configuration.widget_allowed_origins.length ? (
-          <ul className="settings-origins">
-            {configuration.widget_allowed_origins.map((origin) => (
-              <li key={origin}>{origin}</li>
-            ))}
-          </ul>
-        ) : (
-          <p>
-            No hay orígenes autorizados. Configura los sitios permitidos y el origen de
-            este panel para habilitar el widget y su vista previa.
-          </p>
-        )}
+        <WidgetOrigins
+          token={token}
+          role={role}
+          fixedOrigins={configuration.widget_allowed_origins}
+          onApiError={onApiError}
+        />
       </section>
 
       <section className="settings-section" aria-labelledby="settings-knowledge">
@@ -298,9 +321,12 @@ export function SettingsPanel({
           <div>
             <dt>Descripción de imágenes</dt>
             <dd>
-              {configuration.vision_model
-                ? `${configuration.vision_provider} · ${configuration.vision_model}`
-                : "Pendiente de configurar"}
+              {configuration.vision_model ? (
+                `${configuration.vision_provider} · ${configuration.vision_model}`
+              ) : (
+                // Without a vision model, image sources cannot be processed.
+                <ConfigStatus ready={false} missingLabel="Sin configurar" blocking />
+              )}
             </dd>
           </div>
           <div>
@@ -308,8 +334,11 @@ export function SettingsPanel({
             <dd>{configuration.document_max_size_bytes / (1024 * 1024)} MB</dd>
           </div>
           <div>
-            <dt>Duración máxima de la sesión</dt>
-            <dd>{configuration.session_ttl_minutes} minutos</dd>
+            <dt>Sesión del panel</dt>
+            <dd>
+              Acceso {formatDuration(configuration.jwt_access_ttl_minutes)} · renovación
+              automática hasta {formatDuration(configuration.jwt_refresh_ttl_minutes)}
+            </dd>
           </div>
         </dl>
       </section>

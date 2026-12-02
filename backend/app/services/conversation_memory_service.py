@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.models import Conversation, ConversationMessage, Query
+from app.services.citations import strip_citations
 
 
 class ConversationMemoryService:
@@ -112,7 +113,7 @@ class ConversationMemoryService:
                     conversation_id=conversation_id,
                     query_id=query.id,
                     role="assistant",
-                    content=query.answer,
+                    content=strip_citations(query.answer) or query.answer,
                     created_at=query.completed_at or datetime.now(UTC),
                 ),
             ]

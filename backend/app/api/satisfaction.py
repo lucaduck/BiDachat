@@ -1,6 +1,4 @@
-from collections import defaultdict, deque
 from datetime import datetime
-from time import monotonic
 from typing import Annotated
 from uuid import UUID
 
@@ -13,6 +11,7 @@ from app.api.dependencies import (
     get_database_session,
 )
 from app.api.queries import require_widget_origin
+from app.core.rate_limit import SlidingWindowRateLimiter
 from app.schemas.satisfaction import (
     SatisfactionMetricsResponse,
     SurveyCommentsPage,
@@ -37,22 +36,17 @@ from app.services.widget_identity_service import (
 )
 
 router = APIRouter(tags=["satisfaction"])
-_requests: dict[tuple[str, UUID], deque[float]] = defaultdict(deque)
+_requests = SlidingWindowRateLimiter(limit=20, window_seconds=60)
 
 
 def _check_limit(request: Request, chatbot_id: UUID) -> None:
     key = (request.client.host if request.client else "unknown", chatbot_id)
-    now = monotonic()
-    recent = _requests[key]
-    while recent and now - recent[0] > 60:
-        recent.popleft()
-    if len(recent) >= 20:
+    if not _requests.allow(key):
         raise HTTPException(
             status_code=429,
             detail="Demasiadas solicitudes. Inténtalo en un minuto.",
             headers={"Retry-After": "60"},
         )
-    recent.append(now)
 
 
 def _identity_hash(

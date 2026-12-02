@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.origins import normalize_origin
+
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_EMBEDDING_DIMENSIONS = 768
 DEFAULT_EMBEDDING_MODEL = "gemini-embedding-2"
@@ -31,7 +33,11 @@ class Settings(BaseSettings):
         default=DEFAULT_EMBEDDING_DIMENSIONS,
         ge=1,
     )
-    session_ttl_minutes: int = Field(default=480, ge=1, le=10_080)
+    jwt_secret_key: SecretStr | None = None
+    jwt_access_ttl_minutes: int = Field(default=15, ge=1, le=60)
+    jwt_refresh_ttl_minutes: int = Field(default=10_080, ge=60, le=43_200)
+    jwt_issuer: str = Field(default="bidachat-api", min_length=1, max_length=128)
+    jwt_audience: str = Field(default="bidachat-admin", min_length=1, max_length=128)
     conversation_ttl_hours: int = Field(default=24, ge=1, le=720)
     conversation_max_turns: int = Field(default=12, ge=1, le=100)
     conversation_max_chars: int = Field(default=12_000, ge=1_000, le=100_000)
@@ -66,6 +72,12 @@ class Settings(BaseSettings):
     vision_model: str = ""
     ollama_context_length: int = Field(default=2048, ge=512, le=32768)
     ollama_timeout_seconds: int = Field(default=600, ge=10, le=600)
+    # How long Ollama keeps the embedding model loaded after a request: "-1"
+    # keeps it loaded, "0" unloads it at once, "30m" waits 30 minutes. Loading
+    # it on every question costs several seconds of retrieval time (RNF-17).
+    ollama_embedding_keep_alive: str = Field(
+        default="-1", pattern=r"^(-1|0|[1-9][0-9]*[smh]?)$"
+    )
     widget_allowed_origins: str = ""
 
     @field_validator("widget_allowed_origins")
@@ -73,31 +85,10 @@ class Settings(BaseSettings):
     def validate_widget_origins(cls, value: str) -> str:
         origins = []
         for entry in value.split(","):
-            origin = entry.strip()
-            if not origin:
+            if not entry.strip():
                 continue
             try:
-                parsed = urlsplit(origin)
-                port = parsed.port
-                hostname = parsed.hostname
-                valid = (
-                    parsed.scheme in {"http", "https"}
-                    and hostname
-                    and parsed.username is None
-                    and parsed.password is None
-                    and parsed.path in {"", "/"}
-                    and "?" not in origin
-                    and "#" not in origin
-                    and not any(c.isspace() or c in "\\\\*%" for c in origin)
-                    and origin.isascii()
-                    and port != 0
-                )
-                if not valid:
-                    raise ValueError
-                host = f"[{hostname}]" if ":" in hostname else hostname
-                default_port = 443 if parsed.scheme == "https" else 80
-                suffix = f":{port}" if port and port != default_port else ""
-                normalized = f"{parsed.scheme}://{host}{suffix}"
+                normalized = normalize_origin(entry)
             except ValueError as exc:
                 raise ValueError(
                     "WIDGET_ALLOWED_ORIGINS requires explicit HTTP(S) origins"
@@ -118,6 +109,24 @@ class Settings(BaseSettings):
                 "WIDGET_IDENTITY_MASTER_KEY must have at least 32 characters"
             )
         return value
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def validate_jwt_secret_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None or not value.get_secret_value():
+            return None
+        if len(value.get_secret_value().encode("utf-8")) < 32:
+            raise ValueError("JWT_SECRET_KEY must contain at least 32 bytes")
+        return value
+
+    def get_jwt_secret_key(self) -> str:
+        if self.jwt_secret_key is None:
+            raise ValueError("JWT_SECRET_KEY is required")
+        return self.jwt_secret_key.get_secret_value()
+
+    @property
+    def refresh_cookie_secure(self) -> bool:
+        return self.app_env == "production"
 
     @property
     def effective_vision_model(self) -> str:
@@ -156,6 +165,12 @@ class Settings(BaseSettings):
         return _configured_models(listed) or (
             (default.strip(),) if default.strip() else ()
         )
+
+    @property
+    def ollama_embedding_keep_alive_value(self) -> int | str:
+        """Ollama expects a number for "-1"/"0" and a string for durations."""
+        value = self.ollama_embedding_keep_alive
+        return value if value[-1] in "smh" else int(value)
 
     def provider_uses_gateway(self, provider: str) -> bool:
         return provider in self.configured_external_ai_gateway_providers or (

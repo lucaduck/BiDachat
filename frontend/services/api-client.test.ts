@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { request } from "./api-client";
+import { configureAuthentication, request } from "./api-client";
 
 describe("request", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    configureAuthentication(null);
+    vi.unstubAllGlobals();
+  });
 
   it("sends a Bearer token and JSON body", async () => {
     const fetchMock = vi
@@ -42,5 +45,26 @@ describe("request", () => {
         message: "No se pudo completar la operación. Inténtalo nuevamente.",
       }),
     );
+  });
+
+  it("serializes one refresh hook and retries a replayable request once", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      );
+    const refreshAccessToken = vi.fn().mockResolvedValue("renewed-token");
+    vi.stubGlobal("fetch", fetchMock);
+    configureAuthentication({
+      getAccessToken: () => "expired-token",
+      refreshAccessToken,
+      onUnauthorized: vi.fn(),
+    });
+
+    await expect(request("/chatbots")).resolves.toEqual({ ok: true });
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    const retryHeaders = new Headers(fetchMock.mock.calls[1][1].headers);
+    expect(retryHeaders.get("Authorization")).toBe("Bearer renewed-token");
   });
 });

@@ -167,6 +167,7 @@ jobs:
             docker-compose.production.yml docker-compose.gpu.yml \
             docker/deploy-production.sh docker/backup-production.sh \
             docker/verify-production-backup.sh docker/nginx/default.conf \
+            docker/nginx/trusted-proxies.production.conf \
             docker/litellm \
             docker/postgres/init-database.sh docker/postgres/migrate-database.sh \
             database/migrations \

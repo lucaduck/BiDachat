@@ -1,7 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { parseWorkspaceRoute, workspaceUrl, safeWorkspaceReturn } from "./navigation";
+import { parseWorkspaceRoute, safeWorkspaceReturn, workspaceUrl } from "./navigation";
 const id = "42e590ec-0def-4ea7-8e4b-b03d1557c1b9";
+
+function parse(url: string) {
+  const [path, query = ""] = url.split("?");
+  return parseWorkspaceRoute(path, query);
+}
+
 describe("workspace navigation", () => {
+  it("gives every main section its own route (UI-10)", () => {
+    expect(workspaceUrl({ view: "Resumen" })).toBe("/");
+    expect(workspaceUrl({ view: "Chatbots" })).toBe("/chatbots");
+    expect(workspaceUrl({ view: "Documentos" })).toBe("/documents");
+    expect(workspaceUrl({ view: "Métricas" })).toBe("/metrics");
+    expect(workspaceUrl({ view: "Configuración" })).toBe("/settings");
+    expect(workspaceUrl({ view: "Cuentas" })).toBe("/accounts");
+    expect(workspaceUrl({ view: "Chatbots", creating: true, step: 2 })).toBe(
+      "/chatbots/new?step=2",
+    );
+    expect(parse("/settings/")).toMatchObject({
+      view: "Configuración",
+      invalid: false,
+    });
+  });
   it("preserves metrics filters through reload links and rejects invalid ranges", () => {
     const route = {
       view: "Métricas" as const,
@@ -12,20 +33,21 @@ describe("workspace navigation", () => {
       startDate: "2026-01-31",
       endDate: "2026-02-02",
     };
-    expect(parseWorkspaceRoute(workspaceUrl(route).split("?")[1])).toMatchObject(route);
-    for (const search of [
+    expect(parse(workspaceUrl(route))).toMatchObject(route);
+    for (const query of [
       "period=custom",
       "interval=year",
       "status=bad",
       "start_date=2026-02-30",
       "period=custom&start_date=2026-03-02&end_date=2026-03-01",
     ])
-      expect(parseWorkspaceRoute(search).invalid).toBe(true);
+      expect(parseWorkspaceRoute("/metrics", query).invalid).toBe(true);
   });
-  it("round trips legacy editor links for all steps", () => {
+  it("round trips editor links for all steps", () => {
     for (let step = 0; step < 5; step++) {
       const url = workspaceUrl({ view: "Chatbots", editId: id, step });
-      expect(parseWorkspaceRoute(url.split("?")[1])).toMatchObject({
+      expect(url.startsWith(`/chatbots/${id}`)).toBe(true);
+      expect(parse(url)).toMatchObject({
         view: "Chatbots",
         editId: id,
         step,
@@ -34,16 +56,34 @@ describe("workspace navigation", () => {
     }
   });
   it("distinguishes creating and editing from malformed resources", () => {
-    expect(parseWorkspaceRoute("view=Chatbots&mode=create").creating).toBe(true);
-    for (const search of [
-      "view=other",
-      "view=Chatbots&edit=oops",
-      "step=12",
-      "period=999",
-      "mode=other",
+    expect(parse("/chatbots/new").creating).toBe(true);
+    expect(parse("/chatbots/new?step=4").step).toBe(2);
+    for (const url of [
+      "/chatbots/oops",
+      "/chatbots/new/extra",
+      "/documents/123",
+      "/unknown",
+      "/?step=12",
+      "/metrics?period=999",
     ])
-      expect(parseWorkspaceRoute(search).invalid).toBe(true);
-    expect(workspaceUrl({ view: "Chatbots" })).toBe("/?view=Chatbots");
+      expect(parse(url).invalid).toBe(true);
+  });
+  it("accepts only the parameters each route defines, with no redirects", () => {
+    for (const url of [
+      "/?view=Chatbots",
+      `/?view=Chatbots&edit=${id}&step=3`,
+      "/chatbots?step=1",
+      "/settings?chatbot_id=" + id,
+      "/accounts?tab=list",
+      "/documents?period=7",
+    ])
+      expect(parse(url).invalid).toBe(true);
+    for (const url of [
+      `/documents?chatbot_id=${id}`,
+      `/chatbots/${id}?step=1`,
+      `/metrics?chatbot_id=${id}&period=7&interval=week&status=failed`,
+    ])
+      expect(parse(url).invalid).toBe(false);
   });
   it("only allows local workspace return destinations", () => {
     for (const url of [
@@ -51,11 +91,12 @@ describe("workspace navigation", () => {
       "//evil.test/",
       "javascript:alert(1)",
       "/preview",
-      "/?view=bad",
+      "/chatbots/oops",
     ])
       expect(safeWorkspaceReturn(url)).toBe("/");
-    expect(safeWorkspaceReturn(`/?view=Chatbots&edit=${id}&step=3`)).toContain(
-      "step=3",
+    expect(safeWorkspaceReturn(`/chatbots/${id}?step=3`)).toBe(
+      `/chatbots/${id}?step=3`,
     );
+    expect(safeWorkspaceReturn(`/?view=Chatbots&edit=${id}&step=3`)).toBe("/");
   });
 });

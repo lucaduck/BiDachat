@@ -32,4 +32,4 @@ Ninguna especificación principal se modifica durante la planificación. `opensp
 - Alcance autorizado ahora: planificación. No se cambian versiones, modelos de chatbots existentes, secretos, contratos ni infraestructura en este paso.
 - Exclusiones: configuración editable de credenciales/orígenes, MFA, nuevos roles, nuevos gráficos, rediseño visual, microservicios, Redis y colas externas.
 
-Base factual: [estado de módulos](../../../docs/qa/frontend/module-status.md), [aceptación](../../../docs/qa/frontend/acceptance.md) y [auditoría](../../../docs/qa/frontend/dependency-audit-summary.json).
+Base factual: [aceptación](../../../docs/qa/frontend/acceptance.md); el estado de módulos y la auditoría de dependencias de octubre se retiraron el 30/11/2026 (disponibles en el historial de git).

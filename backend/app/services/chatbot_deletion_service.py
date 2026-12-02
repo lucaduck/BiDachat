@@ -1,5 +1,6 @@
 import logging
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -7,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.models import Chatbot, Document
+from app.models import Chatbot, ChatbotDocument, Document
 
 logger = logging.getLogger(__name__)
 
@@ -36,14 +37,59 @@ class ChatbotDeletionService:
         if chatbot is None:
             raise ChatbotDeletionNotFoundError
 
-        storage_keys = tuple(
+        # documents.chatbot_id cascades on delete, so documents uploaded by this
+        # chatbot that other chatbots still use must move to a remaining chatbot
+        # first. FOR UPDATE also blocks concurrent new associations to them.
+        owned_documents = list(
             await session.scalars(
-                select(Document.storage_key).where(Document.chatbot_id == chatbot_id)
+                select(Document)
+                .where(Document.chatbot_id == chatbot_id)
+                .order_by(Document.id)
+                .with_for_update()
             )
         )
+        successors = await self._find_successor_chatbots(
+            session,
+            chatbot_id=chatbot_id,
+            document_ids=[document.id for document in owned_documents],
+        )
+        storage_keys: list[str] = []
+        reassigned_at = datetime.now(UTC)
+        for document in owned_documents:
+            successor_id = successors.get(document.id)
+            if successor_id is None:
+                storage_keys.append(document.storage_key)
+            else:
+                document.chatbot_id = successor_id
+                document.updated_at = reassigned_at
+        await session.flush()
+
         await session.delete(chatbot)
         await session.flush()
-        return ChatbotDeletion(storage_keys=storage_keys)
+        return ChatbotDeletion(storage_keys=tuple(storage_keys))
+
+    async def _find_successor_chatbots(
+        self,
+        session: AsyncSession,
+        *,
+        chatbot_id: UUID,
+        document_ids: list[UUID],
+    ) -> dict[UUID, UUID]:
+        if not document_ids:
+            return {}
+        rows = await session.execute(
+            select(ChatbotDocument.document_id, ChatbotDocument.chatbot_id)
+            .join(Chatbot, Chatbot.id == ChatbotDocument.chatbot_id)
+            .where(
+                ChatbotDocument.document_id.in_(document_ids),
+                ChatbotDocument.chatbot_id != chatbot_id,
+            )
+            .order_by(Chatbot.created_at, Chatbot.id)
+        )
+        successors: dict[UUID, UUID] = {}
+        for document_id, successor_id in rows:
+            successors.setdefault(document_id, successor_id)
+        return successors
 
     def clean_private_files(self, deletion: ChatbotDeletion) -> None:
         for storage_key in deletion.storage_keys:

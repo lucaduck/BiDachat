@@ -40,6 +40,7 @@ async def _exercise_query_metrics(settings: Settings) -> None:
             session.add_all(
                 [
                     User(
+                        full_name="QA account",
                         id=user_id,
                         email=f"metrics-{user_id}@bidachat.test",
                         password_hash="integration-hash",

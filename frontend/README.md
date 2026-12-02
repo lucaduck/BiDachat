@@ -17,7 +17,7 @@ npm run dev
 
 La aplicación queda disponible en `http://localhost:3000`. Los servicios cliente vivirán en `services/` y solo consumirán la API FastAPI; nunca deben contener secretos, credenciales ni acceso directo a bases de datos o proveedores LLM.
 
-En Docker, Nginx envía `/api/v1/*` a FastAPI y las demás rutas a Next.js bajo el mismo origen. Al ejecutar Next.js fuera de Compose, su rewrite envía `/api/v1/*` al backend indicado por `BACKEND_API_ORIGIN` (`http://127.0.0.1:8000` por defecto). Esta variable se usa solo en el servidor. La sesión administrativa se conserva en el almacenamiento local del navegador hasta su expiración o cierre de sesión, por lo que una recarga o una vista previa en otra pestaña mantiene el acceso.
+En Docker, Nginx envía `/api/v1/*` a FastAPI y las demás rutas a Next.js bajo el mismo origen. Al ejecutar Next.js fuera de Compose, su rewrite envía `/api/v1/*` al backend indicado por `BACKEND_API_ORIGIN` (`http://127.0.0.1:8000` por defecto). Esta variable se usa solo en el servidor. El JWT de acceso vive solo en memoria; al recargar o abrir otra pestaña, el panel lo renueva con la cookie `HttpOnly` de refresco, sin guardar tokens en `localStorage` (RS-12, RS-13). Detalle en la [guía de autenticación](../docs/authentication.md).
 
 Referencia visual vigente: [DESIGN.md](../DESIGN.md).
 
@@ -32,7 +32,7 @@ prueba del widget en `/widget-example.html`. Compose arranca PostgreSQL, FastAPI
 Next.js y Nginx; este envía la API directamente a `backend:8000` dentro de la red Docker.
 El backend crea el primer administrador y registra los modelos configurados al arrancar.
 `OLLAMA_MODEL` registra el modelo descargado en el servicio Docker `ollama`.
-Sigue [la guía de Ollama](../docs/local-ollama.md) antes del primer arranque.
+Sigue [la guía de Ollama](../docs/ai-providers.md) antes del primer arranque.
 
 Tras iniciar sesión, crea un chatbot, copia el script que aparece en su fila y
 pégalo en tu dashboard. El botón **Probar** abre `/preview?chatbot_id=UUID`
@@ -55,8 +55,8 @@ Si un documento quedó en `Error de procesamiento` antes de configurar el provee
 reinicia el backend y usa **Reintentar procesamiento** en la lista de documentos;
 el archivo fallido no participa en RAG hasta quedar `Listo`.
 
-Para un dashboard en otro origen, añade su origen exacto a
-`WIDGET_ALLOWED_ORIGINS` (separado por comas) y reconstruye el backend. En
+Para un dashboard en otro origen, un administrador lo autoriza en
+**Configuración → Orígenes externos autorizados**, con efecto inmediato. En
 despliegue público sirve frontend, script y API mediante HTTPS.
 
 ## Referencia de Stitch
@@ -84,22 +84,67 @@ Los controles corresponden a autenticación (RF-01–03), gestión y configuraci
 
 La dirección visual vigente se documenta en `../DESIGN.md`. Los estilos globales
 contienen los tokens compartidos; shell, acceso, administración, editor y prueba
-tienen sus propias hojas. `lib/navigation.ts` valida y construye rutas compatibles
-con los enlaces existentes; el estado de URL identifica sección, chatbot, paso y filtros.
+tienen sus propias hojas.
 
-Pruebas de navegador (con frontend compilado y activo; utilizan respuestas API
-sintéticas y no modifican la base de datos):
+### Rutas del panel
 
-```bash
-npm ci
-npx playwright install chromium
-QA_BASE_URL=http://127.0.0.1:3000 npm run test:e2e
+Cada sección tiene su propia ruta (UI-10), en inglés aunque la interfaz esté en español:
+
+| Ruta                             | Sección                        |
+| -------------------------------- | ------------------------------ |
+| `/`                              | Resumen                        |
+| `/chatbots`                      | Lista de chatbots              |
+| `/chatbots/new?step=0`           | Crear chatbot                  |
+| `/chatbots/{chatbot_id}?step=2`  | Editar chatbot (pasos 0 a 4)   |
+| `/documents?chatbot_id=…`        | Documentos del chatbot         |
+| `/metrics?chatbot_id=…&period=…` | Métricas con sus filtros       |
+| `/settings`                      | Configuración                  |
+| `/accounts`                      | Cuentas (solo administradores) |
+| `/preview?chatbot_id=…`          | Vista previa del widget        |
+
+Las páginas viven en `app/(panel)/`. Su `layout.tsx` comparte la sesión, el menú
+lateral y la lista de chatbots, así que cambiar de sección no los recarga. La
+consulta (`?step=`, `?chatbot_id=`, filtros) guarda solo el estado interno de la
+sección. `lib/navigation.ts` valida y construye estas direcciones. Cada ruta acepta
+solo sus parámetros: cualquier otro, como el antiguo `?view=`, se rechaza sin
+redirigir. El aviso de cambios sin guardar del editor se
+mantiene al cambiar de sección, al usar el botón Atrás y al cerrar la pestaña.
+
+### Pruebas
+
+| Comando             | Qué prueba                                                |
+| ------------------- | --------------------------------------------------------- |
+| `npm test`          | Vitest: lógica de `services/` y `lib/`, sin navegador     |
+| `npm run test:e2e`  | Playwright: 54 recorridos en Chromium con la API simulada |
+| `npm run test:live` | Aceptación contra la aplicación real (ver más abajo)      |
+
+Playwright intercepta `/api/v1/*` con datos de `e2e/fixtures.mjs`: no necesita
+backend, IA ni base de datos, y no los modifica. Con `QA_MANAGE_SERVER=true`
+levanta `next dev` en el puerto 3001; si no, usa el servidor de `QA_BASE_URL`.
+Las respuestas simuladas del widget son JSON, así que estas pruebas no cubren el
+streaming SSE ni la lista de fuentes.
+
+`node_modules` contiene binarios nativos de un solo sistema operativo. Si se
+instaló en Linux (Docker o WSL), ejecuta Playwright en un contenedor Linux desde
+la raíz del repositorio. La primera vez descarga Chromium al volumen indicado:
+
+```powershell
+docker run --rm -v "${PWD}:/work" -v bidachat-playwright-browsers:/ms-browsers `
+  -e PLAYWRIGHT_BROWSERS_PATH=/ms-browsers -e QA_MANAGE_SERVER=true `
+  -e QA_BASE_URL=http://127.0.0.1:3001 -e CI=true -w /work/frontend `
+  mcr.microsoft.com/playwright:v1.63.0-noble `
+  bash -c "node node_modules/@playwright/test/cli.js install chromium && node node_modules/@playwright/test/cli.js test"
 ```
 
-El informe, capturas y resultados se guardan en `../docs/qa/frontend/`. No ejecutar
-dos suites simultáneamente sobre el mismo directorio de resultados. En WSL, usar
-una carpeta Linux para el ejecutor si la unidad Windows produce errores de directorio;
-las mismas pruebas también funcionan con la compilación de Docker.
+Con un `node_modules` instalado en el mismo sistema basta con:
+
+```bash
+npx playwright install chromium
+QA_MANAGE_SERVER=true QA_BASE_URL=http://127.0.0.1:3001 npm run test:e2e
+```
+
+Los resultados y trazas de fallos quedan en `../docs/qa/frontend/test-results/`
+(excluido de Git). No ejecutes dos suites a la vez sobre el mismo directorio.
 
 La prueba `e2e/live-acceptance.mjs` requiere credenciales **de un usuario de prueba**
 en un archivo temporal indicado por `BIDACHAT_QA_CREDENTIALS`, modelos locales
@@ -111,7 +156,11 @@ El procedimiento y límites se registran en `../docs/qa/frontend/acceptance.md`.
 
 La sección muestra consultas por periodo, tiempo medio de respuesta y distribución
 de estados usando la API autenticada. Los filtros incluyen chatbot, historial o
-7/30/90 días, fechas personalizadas, estado y agrupación diaria/semanal/mensual.
+7/30/90 días, mes calendario, fechas personalizadas, estado y agrupación diaria/semanal/mensual.
+Para ver un mes día a día, elige «Mes calendario», selecciona el mes y pulsa «Aplicar filtros».
+El área bajo la línea muestra las consultas. La curva del tiempo medio une mediciones
+consecutivas y deja huecos en los días sin medición. En pantallas estrechas puedes
+desplazar el gráfico horizontalmente para leer todas las fechas del mes.
 Las fechas son UTC y el rango personalizado incluye el día inicial y el final.
 Los filtros aplicados se conservan en la URL y al refrescar; las fechas personalizadas
 se confirman con «Aplicar filtros». «Actualizar» consulta los datos nuevamente.

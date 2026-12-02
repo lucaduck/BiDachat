@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 // @ts-expect-error JavaScript fixture shared with the baseline capture.
-import { prepare, ids, bots } from "./fixtures.mjs";
-const edit = (id = ids[0], step = 0) => `/?view=Chatbots&edit=${id}&step=${step}`;
+import { prepare, ids, bots, viewPaths } from "./fixtures.mjs";
+const edit = (id = ids[0], step = 0) => `/chatbots/${id}?step=${step}`;
 test.beforeEach(async ({ page }) => {
   await prepare(page);
 });
@@ -153,7 +153,7 @@ test("navigation, history, deep link, refresh, editor close and preview return",
   page,
   context,
 }) => {
-  await page.goto("/?view=Chatbots");
+  await page.goto("/chatbots");
   await page.getByRole("link", { name: "Editar", exact: true }).first().click();
   await expect(page).toHaveURL(new RegExp(ids[0]));
   await page.getByRole("button", { name: "Siguiente paso" }).click();
@@ -172,7 +172,7 @@ test("navigation, history, deep link, refresh, editor close and preview return",
   await page.goForward();
   await expect(page.getByLabel("Nombre del chatbot")).toHaveValue(bots[1].name);
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
-  await expect(page).toHaveURL(/\?view=Chatbots$/);
+  await expect(page).toHaveURL(/\/chatbots$/);
   await page.reload();
   await expect(page.getByRole("link", { name: "Editar", exact: true })).toHaveCount(2);
   await page.goto(edit(ids[0], 4));
@@ -204,12 +204,18 @@ test("draft is preserved after cancelling exit, then discarded on confirmed exit
 test("invalid and deleted routes recover without opening creation, 404 recovers", async ({
   page,
 }) => {
-  await page.goto("/?view=Incorrecta");
+  await page.goto("/chatbots/no-es-un-id");
   await expect(
     page.getByText("La dirección contiene parámetros", { exact: false }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Volver a una vista válida" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/chatbots$/);
+  // Routes are fixed: the former ?view= address is rejected, never redirected.
+  await page.goto("/?view=Chatbots");
+  await expect(page).toHaveURL(/\/\?view=Chatbots$/);
+  await expect(
+    page.getByText("La dirección contiene parámetros", { exact: false }),
+  ).toBeVisible();
   await page.goto(edit("99999999-9999-4999-8999-999999999999"));
   await expect(
     page.getByRole("heading", { name: "Este chatbot no está disponible" }),
@@ -223,8 +229,35 @@ test("invalid and deleted routes recover without opening creation, 404 recovers"
   await page.getByRole("link").first().click();
   await expect(page).toHaveURL(/\/$/);
 });
+test("chatbot search filters by name ignoring case and accents", async ({ page }) => {
+  await page.goto("/chatbots");
+  const search = page.getByRole("searchbox", { name: "Buscar chatbot por nombre" });
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await search.fill("OPERATÍVO");
+  await expect(page.getByText("1 de 2", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Asistente operativo" }),
+  ).toBeVisible();
+  await expect(page.locator(".chatbot-row")).toHaveCount(1);
+  await expect(page.locator(".chatbot-create-card")).toHaveCount(0);
+  await search.fill("asistente");
+  await expect(page.locator(".chatbot-row")).toHaveCount(2);
+  await search.fill("ventas");
+  await expect(
+    page.getByRole("heading", { name: "Ningún chatbot coincide" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Limpiar búsqueda" }).last().click();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(page.locator(".chatbot-row")).toHaveCount(2);
+  await search.fill("operativo");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+});
 test("create, personalize, save and reopen", async ({ page }) => {
-  await page.goto("/?view=Chatbots");
+  await page.goto("/chatbots");
   await page.getByRole("button", { name: "Crear chatbot", exact: true }).click();
   await page.getByLabel("Nombre del chatbot").fill("Asistente QA");
   await page.getByRole("button", { name: "Siguiente paso" }).click();
@@ -235,7 +268,7 @@ test("create, personalize, save and reopen", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Base de conocimiento" }),
   ).toBeVisible();
-  await expect(page).toHaveURL(/edit=55555555/);
+  await expect(page).toHaveURL(/\/chatbots\/55555555/);
   await page.getByRole("button", { name: "Siguiente paso" }).click();
   await expect(page.getByLabel("Script de integración")).toHaveValue(/Hola desde QA/);
   await page.getByRole("button", { name: "Finalizar" }).click();
@@ -296,12 +329,12 @@ test("shared source can be removed and associated without changing the other bot
 test("documents and metrics filters keep their URL and avoid stale data", async ({
   page,
 }) => {
-  await page.goto("/?view=Documentos");
+  await page.goto("/documents");
   await page.getByLabel("Chatbot", { exact: true }).selectOption(ids[1]);
   await expect(page).toHaveURL(new RegExp(`chatbot_id=${ids[1]}`));
   await page.reload();
   await expect(page.getByLabel("Chatbot", { exact: true })).toHaveValue(ids[1]);
-  await page.goto("/?view=M%C3%A9tricas");
+  await page.goto("/metrics");
   await page.getByLabel("Periodo", { exact: true }).selectOption("7");
   await page.getByLabel("Chatbot", { exact: true }).selectOption(ids[1]);
   await page.reload();
@@ -315,24 +348,118 @@ test("clipboard denial has manual copy fallback", async ({ page }) => {
       value: { writeText: () => Promise.reject(new Error("Denied")) },
     }),
   );
-  await page.goto("/?view=Configuraci%C3%B3n");
+  await page.goto("/settings");
   await page.getByRole("button", { name: "Copiar código" }).click();
   await expect(page.locator(".alert-error")).toContainText("manualmente");
   await expect(page.getByLabel("Código de integración")).toHaveValue(/data-chatbot-id/);
 });
+test("administrators create and edit accounts from the Cuentas module", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Cuentas" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Personas con acceso" }),
+  ).toBeVisible();
+  await expect(page.getByText("1 cuenta · 1 administrador · 0 técnicos")).toBeVisible();
+
+  await page.getByRole("button", { name: "Nueva cuenta" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nueva cuenta" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Nombre completo")).toBeFocused();
+  await expect(dialog.getByRole("radio", { name: /Técnico/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(dialog.getByText("Escribe el nombre de la persona.")).toBeVisible();
+
+  await dialog.getByLabel("Nombre completo").fill("Luis Paredes");
+  await dialog.getByLabel("Correo electrónico").fill("luis@example.test");
+  await dialog.getByLabel("Contraseña inicial").fill("fixture-password");
+  await dialog.getByLabel("Fecha de registro").fill("2026-11-01");
+  await dialog.getByLabel("Fecha de finalización").fill("2026-10-01");
+  await dialog.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(
+    dialog.getByText("Debe ser igual o posterior a la fecha de registro."),
+  ).toBeVisible();
+  await dialog.getByLabel("Fecha de finalización").fill("2027-03-31");
+  await dialog.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText("Cuenta de Luis Paredes creada con perfil técnico."),
+  ).toBeVisible();
+  const row = page.getByRole("row", { name: /Luis Paredes/ });
+  await expect(row.getByText("Técnico")).toBeVisible();
+  await expect(row.getByText("31 mar 2027")).toBeVisible();
+  await expect(row.getByText("Activa")).toBeVisible();
+
+  await row.getByRole("button", { name: "Editar la cuenta de Luis Paredes" }).click();
+  const editor = page.getByRole("dialog", { name: "Editar cuenta" });
+  await editor.getByRole("radio", { name: /Administrador/ }).check();
+  await editor.getByLabel("Cuenta activa").uncheck();
+  await editor.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(editor).toBeHidden();
+  await expect(row.getByText("Administrador")).toBeVisible();
+  await expect(row.getByText("Inactiva")).toBeVisible();
+
+  await row.getByRole("button", { name: "Editar la cuenta de Luis Paredes" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+test("administrators add and remove widget origins from Configuración", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  await expect(page.getByText("http://127.0.0.1:4173")).toBeVisible();
+  await expect(page.getByText("1 autorizado", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Agregar origen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Agregar origen" });
+  await expect(dialog.getByLabel("Origen del sitio")).toBeFocused();
+  await dialog
+    .getByLabel("Origen del sitio")
+    .fill("https://dashboard.example.org/ventas");
+  await dialog.getByRole("button", { name: "Autorizar origen" }).click();
+  await expect(
+    dialog.getByText("sin rutas ni comodines", { exact: false }),
+  ).toBeVisible();
+  await dialog.getByLabel("Origen del sitio").fill("https://Dashboard.example.org");
+  await dialog.getByLabel("Nota (opcional)").fill("Ventas MIPYMES");
+  await dialog.getByRole("button", { name: "Autorizar origen" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText("https://dashboard.example.org ya puede usar el widget."),
+  ).toBeVisible();
+  await expect(page.getByText("Ventas MIPYMES")).toBeVisible();
+  await expect(page.getByText("2 autorizados", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Quitar https://dashboard.example.org" })
+    .click();
+  await page.getByRole("button", { name: "Quitar origen" }).click();
+  await expect(page.getByText("Ventas MIPYMES")).toHaveCount(0);
+  await expect(page.getByText("1 autorizado", { exact: true })).toBeVisible();
+});
+test("technician uses the panel without the accounts module", async ({ page }) => {
+  await prepare(page, { role: "technician" });
+  await page.goto("/settings");
+  await expect(
+    page.getByRole("heading", { name: "Proveedores y modelos de lenguaje" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cuentas" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Agregar origen" })).toHaveCount(0);
+  await expect(
+    page.getByText("Solo un administrador puede cambiar esta lista."),
+  ).toBeVisible();
+  await page.goto("/accounts");
+  await expect(
+    page.getByRole("heading", { name: "Sección solo para administradores" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Ir al resumen" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resumen operativo");
+});
+
 test("expired session returns to the same editor after login", async ({ page }) => {
-  await page.addInitScript(() => {
-    if (window.top !== window) return;
-    localStorage.setItem(
-      "bidachat-session",
-      JSON.stringify({
-        accessToken: "expired-qa-fixture",
-        expiresAt: new Date(Date.now() - 60000).toISOString(),
-      }),
-    );
-  });
+  await page.route("**/api/v1/auth/refresh", (route) => route.fulfill({ status: 401 }));
   await page.goto(edit(ids[1], 2));
   await expect(page.getByText("Tu sesión terminó.", { exact: false })).toBeVisible();
+  await page.unroute("**/api/v1/auth/refresh");
   await page.getByLabel("Correo institucional").fill("qa@example.test");
   await page.getByLabel("Contraseña", { exact: true }).fill("fixture-password");
   await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();
@@ -420,16 +547,16 @@ test("administrative API failures show errors and recover on reload", async ({
   page,
 }) => {
   for (const [view, endpoint] of [
-    ["Resumen", "**/metrics*"],
-    ["Chatbots", "**/llm-models"],
-    ["Documentos", `**/chatbots/${ids[0]}/documents`],
-    ["Métricas", "**/metrics*"],
-    ["Configuración", "**/settings"],
+    ["Resumen", "**/api/v1/chatbots/*/metrics*"],
+    ["Chatbots", "**/api/v1/llm-models"],
+    ["Documentos", `**/api/v1/chatbots/${ids[0]}/documents`],
+    ["Métricas", "**/api/v1/chatbots/*/metrics*"],
+    ["Configuración", "**/api/v1/settings"],
   ]) {
     await page.route(endpoint, (route) =>
       route.fulfill({ status: 503, json: { detail: "Unavailable" } }),
     );
-    await page.goto(`/?view=${encodeURIComponent(view)}`);
+    await page.goto(viewPaths[view]);
     await expect(page.locator(".alert-error")).toBeVisible();
     await page.unroute(endpoint);
     await page.reload();
@@ -544,7 +671,7 @@ test("mobile integration target exposes the complete selected chatbot name", asy
 }) => {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto("/?view=Configuraci%C3%B3n");
+    await page.goto("/settings");
     await page.getByLabel("Chatbot para integrar").selectOption(ids[1]);
     await expect(page.locator(".settings-selected-chatbot strong")).toHaveText(
       bots[1].name,
@@ -569,10 +696,11 @@ for (const theme of ["light", "dark"])
       await page.setViewportSize({ width, height: 1000 });
       for (const [name, path] of [
         ["summary", "/"],
-        ["chatbots", "/?view=Chatbots"],
-        ["documents", "/?view=Documentos"],
-        ["metrics", "/?view=M%C3%A9tricas"],
-        ["settings", "/?view=Configuraci%C3%B3n"],
+        ["chatbots", "/chatbots"],
+        ["documents", "/documents"],
+        ["metrics", "/metrics"],
+        ["settings", "/settings"],
+        ["accounts", "/accounts"],
         ["editor", edit(ids[0], 1)],
         ["knowledge", edit(ids[0], 3)],
         ["preview", `/preview?chatbot_id=${ids[0]}`],
@@ -604,16 +732,16 @@ for (const theme of ["light", "dark"])
   });
 
 test("empty states, zero measurements, request failure and retry", async ({ page }) => {
-  await page.route("**/chatbots", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/v1/chatbots", (r) => r.fulfill({ json: [] }));
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Aún no hay chatbots" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Documentos", exact: true }).click();
   await expect(page.getByRole("heading", { name: "No hay chatbots" })).toBeVisible();
-  await page.unroute("**/chatbots");
+  await page.unroute("**/api/v1/chatbots");
   let fails = true;
-  await page.route("**/metrics*", (r) =>
+  await page.route("**/api/v1/chatbots/*/metrics*", (r) =>
     fails
       ? r.fulfill({ status: 503, json: { detail: "Unavailable" } })
       : r.fulfill({
@@ -630,7 +758,7 @@ test("empty states, zero measurements, request failure and retry", async ({ page
           },
         }),
   );
-  await page.goto("/?view=M%C3%A9tricas");
+  await page.goto("/metrics");
   await expect(page.locator(".alert-error")).toContainText("No se pudieron cargar");
   fails = false;
   await page.getByRole("button", { name: "Reintentar", exact: true }).click();
@@ -646,7 +774,7 @@ test("failed save preserves inputs and deletion requires confirmation", async ({
   await page.getByLabel("Nombre del chatbot").fill("Nombre que debe conservarse");
   await page.getByRole("button", { name: "Siguiente paso" }).click();
   await page.getByRole("button", { name: "Siguiente paso" }).click();
-  await page.route(`**/chatbots/${ids[0]}`, (r) =>
+  await page.route(`**/api/v1/chatbots/${ids[0]}`, (r) =>
     r.fulfill({ status: 503, json: { detail: "Unavailable" } }),
   );
   await page.getByRole("button", { name: "Guardar y continuar" }).click();
@@ -658,7 +786,7 @@ test("failed save preserves inputs and deletion requires confirmation", async ({
   );
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
-  await page.unroute(`**/chatbots/${ids[0]}`);
+  await page.unroute(`**/api/v1/chatbots/${ids[0]}`);
   await page.getByRole("button", { name: "Eliminar", exact: true }).first().click();
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
   await expect(page.getByRole("link", { name: "Editar", exact: true })).toHaveCount(2);
@@ -672,6 +800,11 @@ test("keyboard skip, reduced motion, login validation and 200 percent layout", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resumen operativo");
+  // `next dev` injects a focusable devtools button that real users never see.
+  await page.evaluate(() => {
+    document.querySelector("nextjs-portal")?.remove();
+    document.body.focus();
+  });
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Ir al contenido" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -682,7 +815,7 @@ test("keyboard skip, reduced motion, login validation and 200 percent layout", a
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();
   await expect(page.getByRole("button", { name: "Menú", exact: true })).toBeVisible();
-  await page.addInitScript(() => localStorage.removeItem("bidachat-session"));
+  await page.route("**/api/v1/auth/refresh", (route) => route.fulfill({ status: 401 }));
   await page.goto("/");
   await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();
   await expect(page.getByLabel("Correo institucional")).toBeFocused();

@@ -97,6 +97,7 @@ def test_bootstrap_registers_openrouter_model_for_admin_selector(monkeypatch):
         database_url="postgresql+psycopg://user:password@localhost/test",
         openrouter_api_key="private-test-key",
         openrouter_model="openai/gpt-4.1-mini",
+        jwt_secret_key="bootstrap-test-secret-with-at-least-thirty-two-bytes",
     )
     added = []
 

@@ -2,7 +2,7 @@
 
 Contiene los archivos de construcción y despliegue de la aplicación completa (RNF-03). `docker-compose.yml` se encuentra en la raíz y monta `postgres_data` como volumen persistente.
 
-`postgres/init-database.sh` valida la dimensión de embeddings y la pasa a `psql` para ejecutar las migraciones `001` a `004` únicamente cuando Docker crea un volumen de datos vacío. La imagen está fijada por digest y la base solo se publica en `127.0.0.1:5433` para desarrollo local.
+Al crear un volumen vacío, Docker ejecuta el script de inicialización que valida la dimensión de los embeddings y aplica [001_bidachat_schema.sql](../database/migrations/001_bidachat_schema.sql). Para actualizar un volumen existente, consulta la [guía de migraciones](../database/README.md#migraciones-posteriores). La imagen está fijada por digest y la base solo se publica en `127.0.0.1:5433` para desarrollo local.
 
 `backend.Dockerfile` ejecuta FastAPI con Python 3.12 y Uvicorn, dependencias
 fijadas y usuario sin privilegios. Compose publica la API en `127.0.0.1:8000`,
@@ -32,4 +32,4 @@ El script `deploy-production.sh` valida el valor y aplica el archivo adicional
 solo para el perfil GPU. Antes de iniciar el backend, descarga los modelos de
 respuesta y embeddings que falten en el volumen de Ollama. Instalación local y
 verificación:
-[guía local](../docs/local-ollama.md).
+[guía local](../docs/ai-providers.md).

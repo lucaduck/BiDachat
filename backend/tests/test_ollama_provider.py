@@ -42,7 +42,8 @@ def test_local_embeddings_without_gemini(monkeypatch):
         payload = json.loads(request.content)
         calls.append(payload)
         assert payload["dimensions"] == 768
-        assert payload["keep_alive"] == 0
+        # The embedding model stays loaded by default (RNF-17).
+        assert payload["keep_alive"] == -1
         assert payload["truncate"] is False
         return httpx.Response(200, json={"embeddings": [[0.1] * 768]})
 
@@ -190,9 +191,19 @@ def test_local_conversation_retrieves_context_without_gemini():
     service.queries.complete_query = AsyncMock(return_value="completed")
     service.queries.fail_query = AsyncMock()
     service.provider.embed = AsyncMock(return_value=[0.1] * 768)
-    service.provider.answer = AsyncMock(return_value="Answer")
+    answer_calls = []
+
+    async def answer_stream(**kwargs):
+        answer_calls.append(kwargs)
+        yield "Answer"
+
+    service.provider.answer_stream = answer_stream
     service.knowledge.retrieve_chunks = AsyncMock(
-        return_value=[SimpleNamespace(content="Private context")]
+        return_value=[
+            SimpleNamespace(
+                content="Private context", document_name="ventas.pdf", page_number=2
+            )
+        ]
     )
     session = SimpleNamespace(
         execute=AsyncMock(
@@ -213,17 +224,19 @@ def test_local_conversation_retrieves_context_without_gemini():
             page_context="Dashboard total 42",
         )
     )
-    assert result == "completed"
+    assert result.query == "completed"
     assert (
         service.knowledge.retrieve_chunks.await_args.kwargs["chatbot_id"] == chatbot_id
     )
-    assert service.provider.answer.await_args.kwargs["context"] == "Private context"
-    assert (
-        service.provider.answer.await_args.kwargs["page_context"]
-        == "Dashboard total 42"
+    assert answer_calls[0]["context"] == (
+        "[1] Documento: ventas.pdf, página 2\nPrivate context"
     )
-    assert service.provider.answer.await_args.kwargs["model"] == "qwen3-vl:2b"
-    answer_instructions = service.provider.answer.await_args.kwargs["instructions"]
+    assert answer_calls[0]["page_context"] == "Dashboard total 42"
+    assert answer_calls[0]["model"] == "qwen3-vl:2b"
+    timings = service.queries.complete_query.await_args.kwargs
+    assert timings["retrieval_ms"] is not None and timings["retrieval_ms"] >= 0
+    assert timings["first_token_at"] is not None
+    answer_instructions = answer_calls[0]["instructions"]
     assert "Spanish" in answer_instructions
     assert "párrafos breves" in answer_instructions
     statement = session.execute.await_args.args[0]

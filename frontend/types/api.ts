@@ -1,8 +1,42 @@
 export type LoginRequest = { email: string; password: string };
+export type AccountRole = "administrator" | "technician";
 export type SessionResponse = {
   access_token: string;
   token_type: "bearer";
   expires_at: string;
+  role: AccountRole;
+};
+export type Account = {
+  id: string;
+  full_name: string;
+  email: string;
+  role: AccountRole;
+  is_active: boolean;
+  registered_on: string;
+  access_ends_on: string | null;
+  access_expired: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type WidgetOrigin = {
+  id: string;
+  origin: string;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+export type AccountCreate = {
+  full_name: string;
+  email: string;
+  password: string;
+  role: AccountRole;
+  registered_on: string;
+  access_ends_on: string | null;
+};
+export type AccountUpdate = Partial<Omit<AccountCreate, "password">> & {
+  password?: string;
+  is_active?: boolean;
 };
 export type Chatbot = {
   id: string;

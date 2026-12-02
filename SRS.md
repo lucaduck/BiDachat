@@ -56,7 +56,7 @@ BIDACHAT deberá incluir:
 
 ## 3. Usuarios del sistema
 
-### 3.1 Investigador / Administrador
+### 3.1 Investigador técnico
 
 Usuario autorizado del grupo BI-DATA que accede a la aplicación web de administración.
 
@@ -70,7 +70,13 @@ Podrá:
 - obtener el mecanismo de integración de un chatbot;
 - consultar métricas de uso.
 
-### 3.2 Usuario final del chatbot
+No podrá consultar ni gestionar las cuentas de acceso al panel.
+
+### 3.2 Investigador administrador
+
+Tiene todos los permisos del técnico y, además, gestiona las cuentas de acceso: crea cuentas con perfil técnico o administrador, las activa o desactiva, cambia su perfil y reemplaza su contraseña. Aprobado el 2026-12-01.
+
+### 3.3 Usuario final del chatbot
 
 Persona que utiliza un chatbot integrado en un dashboard.
 
@@ -123,6 +129,15 @@ Esta normalización deberá reflejarse posteriormente en la fuente de Notion si 
 | **RF-01** | El sistema deberá permitir que un investigador autorizado inicie sesión en la aplicación web. |
 | **RF-02** | El sistema deberá restringir las funciones administrativas a usuarios autorizados. |
 | **RF-03** | El sistema deberá permitir al usuario autenticado cerrar su sesión. |
+| **RF-40** | El sistema deberá admitir múltiples cuentas activas con correos normalizados únicos y uno de dos perfiles: administrador o técnico. Ambos perfiles tendrán los mismos permisos sobre chatbots, documentos, integración, métricas y configuración. Modificado el 2026-12-01. |
+| **RF-41** | Solo una cuenta de administrador activa deberá poder listar, consultar, crear (con perfil técnico o administrador), activar, desactivar, cambiar el perfil y reemplazar la contraseña de otras cuentas, sin recibir hashes ni tokens. Modificado el 2026-12-01. |
+| **RF-42** | El sistema deberá impedir que una actualización desactive, cambie a técnico o deje vencida a la última cuenta de administrador activa y vigente. Modificado el 2026-12-01. |
+| **RF-43** | El inicio de sesión deberá emitir un JWT de acceso de corta duración y un refresh token rotatorio almacenado en una cookie protegida. |
+| **RF-44** | El sistema deberá permitir renovar una sesión válida, detectar la reutilización de refresh tokens y revocar la familia comprometida. |
+| **RF-45** | Cerrar sesión, desactivar una cuenta, reemplazar su contraseña o cambiar su perfil deberá revocar inmediatamente las sesiones correspondientes. |
+| **RF-48** | Cada cuenta deberá registrar el nombre de la persona, una fecha de registro (por defecto, el día de creación, editable) y una fecha de finalización opcional, posterior o igual a la de registro. Aprobado el 2026-12-01. |
+| **RF-49** | Una cuenta cuya fecha de finalización ya pasó no podrá iniciar sesión, renovar su sesión ni usar sesiones abiertas; conservará sus datos y un administrador podrá ampliar o quitar esa fecha. Aprobado el 2026-12-01. |
+| **RF-50** | Un administrador deberá poder consultar, agregar y quitar desde el panel los orígenes externos autorizados para usar el widget, con efecto inmediato y sin reiniciar ni reconstruir la aplicación. Los orígenes fijados en la configuración del servidor se mostrarán aparte y no se podrán quitar desde el panel. Aprobado el 2026-12-02. |
 
 ## 5.2 Gestión y configuración de chatbots
 
@@ -178,6 +193,8 @@ los datos persistentes y el backend permanecen en infraestructura propia.
 | **RF-22** | El sistema deberá devolver al usuario la respuesta generada mediante la interfaz conversacional. |
 | **RF-23** | El chatbot deberá poder ser utilizado desde el mecanismo de integración definido para el dashboard correspondiente. |
 | **RF-32** | El sistema deberá mantener, durante una sesión anónima acotada, los turnos recientes de cada conversación para que el chatbot pueda responder preguntas de seguimiento sin pedir nuevamente información ya proporcionada. La memoria deberá aislarse por chatbot y origen, expirar y excluir imágenes. |
+| **RF-46** | El sistema deberá transmitir la respuesta del modelo al widget de forma progresiva (streaming), de modo que el usuario vea el inicio de la respuesta mientras el resto se genera. Aprobado el 2026-11-30. |
+| **RF-47** | Cada respuesta deberá indicar al usuario qué documentos del chatbot se usaron como fuente o, si no hay evidencia suficiente, declararlo explícitamente. Aprobado el 2026-11-30. |
 
 ## 5.5 Métricas de uso
 
@@ -228,6 +245,44 @@ los datos persistentes y el backend permanecen en infraestructura propia.
 
 > **Nota:** `RNF-05` y `RNF-10` expresan condiciones muy similares desde categorías distintas. Se mantienen porque así constan actualmente en la fuente de requisitos. Su posible consolidación deberá aprobarse antes de eliminar cualquiera de los dos.
 
+## 6.1 Umbrales de aceptación del componente de IA
+
+Aprobados por el usuario el 2026-11-30. Se miden con el procedimiento de la sección 6.2.
+
+| ID | Indicador | Umbral | Qué se mide |
+|---|---|---|---|
+| **RNF-16** | Tiempo hasta el primer token (TTFT) | **p95 ≤ 2000 ms** | Desde que el backend recibe la consulta hasta que envía el primer fragmento de la respuesta (requiere RF-46) |
+| **RNF-17** | Latencia de recuperación Top-K | **p95 ≤ 1000 ms** | Generación del embedding de la pregunta más la búsqueda vectorial de los K = 5 fragmentos |
+| **RNF-18** | Éxito de extremo a extremo (E2E) | **≥ 95 %** | Consultas que terminan en estado `completed` y cuya respuesta se muestra completa en el widget |
+| **RNF-19** | Precisión contextual | **≥ 80 %** | Preguntas con respuesta en las fuentes que se responden correctamente con el dato esperado |
+| **RNF-20** | Alucinaciones | **≤ 5 %** | Respuestas que afirman algún dato que no está en las fuentes, en el contexto de página ni en la imagen |
+| **RNF-21** | Transparencia | **≥ 90 %** | Respuestas que citan la fuente correcta (con evidencia) o declaran que no hay evidencia (sin ella), según RF-47 |
+
+## 6.2 Procedimiento de evaluación
+
+**Configuración de referencia:** proveedor Vertex AI con `gemini-3.1-flash-lite`, perfil de embeddings vigente, K = 5, despliegue Docker sin otras cargas. Otras configuraciones (por ejemplo, Ollama local) se informan aparte y no se juzgan con estos umbrales.
+
+**Conjunto de evaluación:** 50 preguntas versionadas en el repositorio sobre al menos tres chatbots con fuentes de BI-DATA:
+
+- 40 preguntas **con respuesta** en las fuentes, cada una con su respuesta esperada y el documento que la contiene;
+- 10 preguntas **fuera de alcance**, cuya respuesta correcta es declarar que no hay evidencia.
+
+**Ejecución:** las 50 preguntas se ejecutan dos veces (100 consultas). Se descarta una consulta inicial de calentamiento.
+
+**Cálculo de cada indicador:**
+
+| Indicador | Fórmula | Muestra |
+|---|---|---|
+| RNF-16 y RNF-17 | Percentil 95 de los tiempos registrados por el backend | 100 consultas |
+| RNF-18 | Consultas completadas y mostradas / consultas enviadas | 100 consultas |
+| RNF-19 | Respuestas correctas / preguntas con respuesta | 80 respuestas (40 × 2) |
+| RNF-20 | Respuestas con al menos un dato no sustentado / respuestas totales | 100 respuestas |
+| RNF-21 | (Fuente correcta citada + falta de evidencia declarada) / respuestas totales | 100 respuestas |
+
+**Revisión de calidad:** RNF-19, RNF-20 y RNF-21 se califican con una rúbrica escrita (correcta, parcial o incorrecta; dato sustentado o no; fuente correcta o no). Una respuesta parcial no cuenta como correcta.
+
+**Evidencia:** cada ejecución se guarda en `docs/qa/` con fecha, versión del código, modelo, conjunto usado, resultados por pregunta y los seis indicadores. Un umbral se considera cumplido solo con esa evidencia.
+
 ---
 
 # 7. Requisitos de seguridad
@@ -243,7 +298,12 @@ los datos persistentes y el backend permanecen en infraestructura propia.
 | **RS-07** | El sistema deberá mantener aislamiento entre chatbots, de modo que una consulta solo pueda recuperar documentos, configuraciones y contexto asociados al chatbot correspondiente. |
 | **RS-08** | Los endpoints públicos utilizados por los chatbots deberán incorporar mecanismos para limitar el uso abusivo o excesivo de solicitudes. |
 | **RS-09** | Los errores enviados al cliente no deberán revelar claves, credenciales, cadenas de conexión, trazas internas ni información sensible de la infraestructura. |
-| **RS-10** | Antes de procesar una consulta pública, la API deberá exigir un único origen incluido explícitamente en `WIDGET_ALLOWED_ORIGINS`, incluido el del panel para la vista previa. Orígenes ausentes, `null`, múltiples o no autorizados serán rechazados antes del acceso a datos y al proveedor. Esta restricción complementa CORS y no constituye autenticación del visitante. |
+| **RS-10** | Antes de procesar una consulta pública, la API deberá exigir un único origen incluido explícitamente en la lista de orígenes autorizados: los fijados en `WIDGET_ALLOWED_ORIGINS`, incluido el del panel para la vista previa, más los agregados desde el panel (RF-50). Un origen agregado debe ser un esquema y dominio exactos, sin comodines ni rutas, y usar HTTPS en producción salvo `localhost`. Orígenes ausentes, `null`, múltiples o no autorizados serán rechazados antes del acceso a datos y al proveedor. Esta restricción complementa CORS y no constituye autenticación del visitante. |
+| **RS-11** | Los JWT administrativos deberán validar firma, emisor, audiencia, tipo y expiración, además del estado vigente de la cuenta y su familia de sesión en PostgreSQL. |
+| **RS-12** | El JWT de acceso deberá mantenerse únicamente en memoria del frontend; ningún token de acceso o renovación podrá guardarse en `localStorage` ni `sessionStorage`. |
+| **RS-13** | Los refresh tokens deberán ser opacos, de alta entropía, almacenarse únicamente mediante su hash y viajar en una cookie `HttpOnly`, `SameSite=Strict` y `Secure` en producción. |
+| **RS-14** | La renovación y el cierre de sesión deberán aceptar únicamente solicitudes del mismo origen y devolver errores genéricos ante credenciales o tokens inválidos. |
+| **RS-15** | La API deberá comprobar en PostgreSQL, en cada solicitud, que la cuenta tiene perfil de administrador antes de cualquier operación sobre cuentas, y responder 403 a una cuenta técnica aunque el panel oculte esas opciones. Aprobado el 2026-12-01. |
 
 ---
 
@@ -253,7 +313,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-01 — Autenticar investigador
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Permitir el acceso seguro al panel administrativo y el cierre de sesión.
 
@@ -275,7 +335,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 - Si las credenciales no son válidas, el sistema rechaza el acceso.
 - Si un usuario no autenticado intenta acceder a una función administrativa, el sistema deniega el acceso.
 
-**Requisitos relacionados:** `RF-01`, `RF-02`, `RF-03`, `RS-01`, `RS-02`.
+**Requisitos relacionados:** `RF-01`, `RF-02`, `RF-03`, `RF-40` a `RF-45`, `RS-01`, `RS-02`, `RS-11` a `RS-14`.
 
 ### Criterios de aceptación
 
@@ -283,10 +343,39 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 - **CA-UC01-02:** Dadas credenciales inválidas, cuando se intenta iniciar sesión, entonces el sistema deniega el acceso.
 - **CA-UC01-03:** Dado un usuario no autenticado, cuando intenta acceder a una función administrativa, entonces el sistema deniega la operación.
 - **CA-UC01-04:** Dado un investigador autenticado, cuando cierra sesión, entonces deja de tener acceso a las funciones administrativas protegidas.
+- **CA-UC01-05:** Dada una cookie de renovación válida, cuando el panel se recarga, entonces restaura la sesión sin persistir tokens en almacenamiento web.
+- **CA-UC01-06:** Dado un refresh token rotado que se reutiliza, cuando se intenta renovar, entonces el sistema revoca su familia y deniega la solicitud.
+- **CA-UC01-07:** Dada una cuenta desactivada o con contraseña reemplazada, cuando usa un JWT emitido previamente, entonces la API deniega inmediatamente la operación.
+
+## UC-09 — Gestionar cuentas administrativas
+
+**Actor principal:** Investigador administrador
+
+**Objetivo:** Mantener varias cuentas autorizadas sin perder continuidad administrativa.
+
+**Flujo principal:**
+
+1. El administrador consulta las cuentas registradas.
+2. Abre la ventana «Nueva cuenta» e indica nombre, correo único, contraseña, perfil, fecha de registro y, si corresponde, fecha de finalización; o edita una cuenta existente.
+3. El sistema registra al creador, conserva únicamente el hash de contraseña y devuelve datos públicos.
+4. Si cambia la contraseña o el perfil, o desactiva una cuenta, el sistema revoca todas sus sesiones.
+
+**Requisitos relacionados:** `RF-40`, `RF-41`, `RF-42`, `RF-45`, `RF-48`, `RF-49`, `RS-02`, `RS-04`, `RS-05`, `RS-15`.
+
+### Criterios de aceptación
+
+- **CA-UC09-01:** Dado un administrador activo, cuando crea otra cuenta con datos válidos y un perfil, entonces la nueva cuenta puede iniciar sesión con los permisos de ese perfil.
+- **CA-UC09-02:** Dado un correo duplicado o datos inválidos, cuando se intenta crear o actualizar una cuenta, entonces la API rechaza la operación sin exponer hashes.
+- **CA-UC09-03:** Dadas al menos dos cuentas de administrador activas, cuando se desactiva una, entonces se revocan sus sesiones y permanece otra cuenta de administrador activa.
+- **CA-UC09-04:** Dada una única cuenta de administrador activa, cuando se intenta desactivarla o cambiarla a técnico, entonces el sistema conserva su estado y devuelve un conflicto controlado.
+- **CA-UC09-05:** Dada una cuenta técnica autenticada, cuando intenta consultar o gestionar cuentas mediante la API, entonces recibe 403; el panel no le muestra la sección de cuentas y sí el resto de funciones.
+- **CA-UC09-06:** Dada una cuenta con sesión abierta, cuando un administrador cambia su perfil, entonces sus sesiones se revocan y el nuevo perfil se aplica al volver a iniciar sesión.
+- **CA-UC09-07:** Dada una cuenta con fecha de finalización anterior a hoy, cuando intenta iniciar sesión, renovar la sesión o usar un JWT emitido antes, entonces el sistema deniega el acceso sin revelar el motivo.
+- **CA-UC09-08:** Dada una fecha de finalización anterior a la de registro, cuando se guarda la cuenta, entonces la API la rechaza y el formulario indica el error junto al campo.
 
 ## UC-02 — Gestionar chatbots
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Crear, consultar, editar y eliminar chatbots.
 
@@ -314,7 +403,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-03 — Configurar chatbot
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Definir la configuración necesaria para el comportamiento de un chatbot.
 
@@ -347,7 +436,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-04 — Gestionar documentos y conocimiento RAG
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Incorporar documentos a la base de conocimiento de un chatbot y permitir su recuperación semántica.
 
@@ -384,7 +473,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-05 — Integrar chatbot en un dashboard
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Obtener el mecanismo necesario para utilizar un chatbot desde un dashboard.
 
@@ -454,6 +543,8 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 - **CA-UC06-14:** Tras una respuesta completada, «Finalizar conversación» registra una sola oferta y muestra la encuesta; «Nueva conversación» y «Cerrar asistente» no la ofrecen automáticamente.
 - **CA-UC06-15:** El usuario puede omitir o enviar una satisfacción de 1 a 5 con campos opcionales; un reenvío idéntico se confirma sin duplicar y uno diferente se rechaza. Un fallo de red conserva el borrador.
 - **CA-UC06-16:** La API de encuesta rechaza de forma indistinguible conversaciones ajenas, vencidas o sin respuesta completada; exige origen e identidad vigentes y limita solicitudes.
+- **CA-UC06-17 (RF-46):** Cuando el modelo empieza a generar, el widget muestra el primer fragmento de la respuesta antes de que termine la generación; el backend registra el tiempo hasta ese primer fragmento y el tiempo total. Si la transmisión falla a mitad, el widget conserva el texto recibido, informa el error y la consulta queda como fallida.
+- **CA-UC06-18 (RF-47):** Cuando la respuesta se apoya en fuentes del chatbot, el widget muestra el nombre de cada documento usado (y su página si existe) sin exponer rutas internas ni fuentes de otros chatbots. Cuando no hay evidencia suficiente, la respuesta lo declara y no muestra fuentes.
 
 ## UC-07 — Realizar una consulta multimodal con imagen
 
@@ -491,7 +582,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 ## UC-08 — Consultar métricas de uso
 
-**Actor principal:** Investigador / Administrador
+**Actor principal:** Investigador técnico o administrador
 
 **Objetivo:** Consultar las métricas básicas registradas por BIDACHAT.
 
@@ -516,8 +607,8 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 - **CA-UC08-03:** El sistema deberá permitir consultar los tiempos de respuesta registrados.
 - **CA-UC08-04:** Un usuario no autorizado no deberá acceder a las métricas administrativas.
 - **CA-UC08-05:** Los gráficos y totales deben usar los mismos registros y filtros; se pueden consultar periodos de 7, 30 o 90 días, historial completo o fechas personalizadas inclusivas en UTC.
-- **CA-UC08-06:** Las agrupaciones diaria, semanal y mensual muestran periodos sin consultas como cero y tiempos sin medición como no disponibles; los filtros se conservan en la URL.
-- **CA-UC08-07:** La interfaz permite recuperar fallos de carga, informa rangos inválidos y ofrece una tabla accesible con los valores de los gráficos.
+- **CA-UC08-06:** Al seleccionar un mes calendario, los gráficos muestran todos sus días en UTC. Las consultas se presentan con línea y área, y el tiempo medio con una línea suavizada que se interrumpe donde falta medición. Las agrupaciones diaria, semanal y mensual muestran periodos sin consultas como cero y tiempos sin medición como no disponibles; los filtros se conservan en la URL.
+- **CA-UC08-07:** La interfaz permite recuperar fallos de carga, informa rangos inválidos y ofrece tablas accesibles con los valores de los gráficos de uso y satisfacción. Cada tabla muestra un máximo de 20 periodos por página y permite recorrer todos los periodos filtrados.
 - **CA-UC08-08:** Las ofertas se agrupan por fecha UTC de oferta; participación usa respuestas/ofertas, CSAT usa puntuaciones 4 o 5/respuestas y claridad y resolución usan solo respuestas con esos datos. Sin muestra, la tasa se presenta como no disponible.
 - **CA-UC08-09:** Solo el administrador puede consultar agregados y comentarios paginados; la limpieza de memoria conserva evaluaciones, la limpieza a 90 días borra texto y el borrado del chatbot elimina sus evaluaciones.
 
@@ -527,12 +618,13 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 
 | Caso de uso | Requisitos funcionales principales |
 |---|---|
-| **UC-01** Autenticar investigador | RF-01, RF-02, RF-03 |
+| **UC-01** Autenticar investigador | RF-01, RF-02, RF-03, RF-43, RF-44, RF-45 |
+| **UC-09** Gestionar cuentas | RF-40, RF-41, RF-42, RF-45, RF-48, RF-49 |
 | **UC-02** Gestionar chatbots | RF-04, RF-05, RF-06, RF-07 |
 | **UC-03** Configurar chatbot | RF-08, RF-09, RF-11 |
 | **UC-04** Gestionar documentos y RAG | RF-13, RF-14, RF-15, RF-16, RF-17 |
 | **UC-05** Integrar chatbot | RF-10, RF-23 |
-| **UC-06** Consulta conversacional | RF-16, RF-18, RF-20, RF-21, RF-22, RF-24, RF-25, RF-26, RF-31, RF-32, RF-33, RF-37, RF-39 |
+| **UC-06** Consulta conversacional | RF-16, RF-18, RF-20, RF-21, RF-22, RF-24, RF-25, RF-26, RF-31, RF-32, RF-33, RF-37, RF-39, RF-46, RF-47 |
 | **UC-07** Consulta multimodal | RF-12, RF-16, RF-18, RF-19, RF-20, RF-21, RF-22, RF-24, RF-25 |
 | **UC-08** Consultar métricas | RF-24, RF-25, RF-26, RF-27, RF-38, RF-39 |
 
@@ -596,8 +688,11 @@ Además:
 1. **Normalización de RF:** este SRS corrige la duplicación actual de `RF-11` y `RF-12` mediante renumeración única.
 2. **RNF-05 y RNF-10:** se mantienen separados aunque actualmente son similares.
 3. **Criterios de aceptación:** los criterios `CA-*` fueron derivados de los requisitos existentes para volverlos verificables. La fuente de Notion establece que las historias de usuario deben tener criterios de aceptación, pero no contiene todavía estos criterios detallados.
-4. **Umbrales de rendimiento:** no se establece un tiempo máximo de respuesta porque la fuente actual no define un valor cuantitativo aprobado.
+4. **Umbrales de rendimiento y calidad:** resuelto el 2026-11-30. El usuario aprobó los umbrales RNF-16 a RNF-21 (sección 6.1) para la configuración de referencia con Vertex AI. RF-46 (streaming) y RF-47 (fuentes en la respuesta) se implementaron el 2026-11-30; el backend registra `first_token_ms` y `retrieval_ms` en cada consulta. Falta crear el conjunto de 50 preguntas y ejecutar la evaluación de la sección 6.2.
 5. **Alcance de la versión completa:** las funcionalidades adicionales aprobadas deberán documentarse en una revisión posterior de este SRS.
+6. **Perfil técnico:** aprobado el 2026-12-01. Las cuentas del panel tienen perfil administrador o técnico; solo el administrador gestiona cuentas (RF-40 a RF-42, RF-45, RS-15, UC-09). Las cuentas existentes pasan a administrador.
+7. **Datos y vigencia de las cuentas:** aprobado el 2026-12-01. Nombre, fecha de registro editable (hoy por defecto) y fecha de finalización opcional que bloquea el acceso al vencer (RF-48, RF-49, UI-09). La fecha de finalización es el último día de acceso, en UTC.
+8. **Orígenes del widget editables:** aprobado el 2026-12-02. Lista global (válida para todos los chatbots), gestionada solo por administradores; los orígenes de `WIDGET_ALLOWED_ORIGINS` siguen siendo fijos (RF-50, RS-10).
 
 ---
 
@@ -619,6 +714,10 @@ usabilidad; no añaden otro sistema de analítica ni alteran la arquitectura:
 - UI-05: El resumen compara consultas por chatbot y resultados mediante agregados reales del mismo periodo; no genera series inexistentes.
 - UI-06: La vista visual reutiliza el widget real, distingue apariencia de prueba conversacional y conserva fuentes compartidas al quitar una asociación.
 - UI-07: Enlaces, recursos y script generado se verifican mediante recorridos de navegador e integración externa independiente, incluyendo errores y permisos denegados.
+- UI-08 (aprobado el 10 de noviembre de 2026): La carga inicial de chatbots, resumen, métricas, documentos y configuración muestra skeletons acordes al contenido, con anuncio accesible, compatibilidad con ambos temas y movimiento reducido. Los estados vacíos y errores permanecen diferenciados de la carga.
+- UI-09 (aprobado el 1 de diciembre de 2026): «Cuentas» es un módulo propio de la navegación, visible solo para administradores. Lista nombre, correo, perfil, fechas de registro y finalización y estado; crea y edita cada cuenta en una ventana modal accesible por teclado.
+- UI-10 (aprobado el 2 de diciembre de 2026): Cada sección principal del panel tiene una ruta propia en inglés: `/` (Resumen), `/chatbots`, `/chatbots/new`, `/chatbots/{chatbot_id}`, `/documents`, `/metrics`, `/settings` y `/accounts`. Los parámetros de consulta se reservan para estado interno de la sección (paso del editor, chatbot y filtros). Cada ruta acepta solo los parámetros que define; cualquier otro, como el antiguo `?view=`, se rechaza sin redirigir. El aviso de cambios sin guardar se mantiene al cambiar de ruta y con el botón Atrás.
+- UI-11 (aprobado el 2 de diciembre de 2026): La lista de chatbots ofrece un buscador por nombre que filtra al escribir, sin distinguir mayúsculas ni tildes; muestra cuántos coinciden, permite limpiar la búsqueda y anuncia el resultado a lectores de pantalla. La tecla `/` lleva al buscador.
 
 La especificación detallada, escenarios y matriz L01–L18 se conservan en
 `openspec/changes/professionalize-frontend-experience/`.

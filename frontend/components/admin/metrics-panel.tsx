@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { InputField, SelectField } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Alert, EmptyState, LoadingState } from "@/components/ui/status";
+import { Alert, EmptyState } from "@/components/ui/status";
+import { SkeletonState } from "@/components/ui/skeleton";
 import { getMetrics } from "@/services/metrics-service";
 import { getSatisfactionMetrics } from "@/services/satisfaction-service";
 import { metricsDateRange, type MetricsFilters } from "@/services/metrics-filters";
@@ -107,12 +108,23 @@ export function MetricsPanel({
     }
     setValidation("");
     setDraft(next);
+    if (
+      selectedId === chatbotId &&
+      JSON.stringify(next) === JSON.stringify(initialFilters)
+    )
+      return;
     setMetrics(null);
     setSatisfaction(null);
     onFilterChange(selectedId, next);
   }
   function updateFilter(key: "period" | "interval" | "status", value: string) {
     const next = { ...draft, [key]: value } as MetricsFilters;
+    if (key === "period" && value === "month") {
+      next.startDate =
+        (draft.startDate || new Date().toISOString()).slice(0, 7) + "-01";
+      next.interval = "day";
+      next.endDate = "";
+    }
     setDraft(next);
     setValidation("");
     if (next.period !== "custom") applyFilters(next);
@@ -174,6 +186,7 @@ export function MetricsPanel({
           <option value="7">Últimos 7 días</option>
           <option value="30">Últimos 30 días</option>
           <option value="90">Últimos 90 días</option>
+          <option value="month">Mes calendario</option>
           <option value="custom">Fechas personalizadas</option>
         </SelectField>
         <SelectField
@@ -190,6 +203,7 @@ export function MetricsPanel({
         <SelectField
           id="metrics-interval"
           label="Agrupar por"
+          disabled={draft.period === "month"}
           value={draft.interval}
           onChange={(event) => updateFilter("interval", event.target.value)}
         >
@@ -197,6 +211,24 @@ export function MetricsPanel({
           <option value="week">Semana</option>
           <option value="month">Mes</option>
         </SelectField>
+        {draft.period === "month" && (
+          <>
+            <InputField
+              id="metrics-month"
+              label="Mes"
+              type="month"
+              required
+              value={draft.startDate.slice(0, 7)}
+              onChange={(event) =>
+                setDraft({
+                  ...draft,
+                  startDate: event.target.value ? event.target.value + "-01" : "",
+                })
+              }
+            />
+            <Button type="submit">Aplicar filtros</Button>
+          </>
+        )}
         {draft.period === "custom" ? (
           <>
             <InputField
@@ -252,7 +284,7 @@ export function MetricsPanel({
         </Alert>
       ) : null}
       {!error && !metrics && !validation ? (
-        <LoadingState label="Cargando métricas…" />
+        <SkeletonState variant="metrics" label="Cargando métricas…" />
       ) : null}
       {metrics ? (
         <>
@@ -272,28 +304,28 @@ export function MetricsPanel({
           <dl className="metric-grid">
             <div className="metric-card">
               <dt>
-                <Icon name="chart" className="metric-icon" />
+                <Icon name="chart" className="metric-icon" data-tone="volume" />
                 Consultas
               </dt>
               <dd>{metrics.total_queries.toLocaleString("es-EC")}</dd>
             </div>
             <div className="metric-card">
               <dt>
-                <Icon name="check" className="metric-icon" />
+                <Icon name="check" className="metric-icon" data-tone="completed" />
                 Completadas
               </dt>
               <dd>{metrics.completed_queries.toLocaleString("es-EC")}</dd>
             </div>
             <div className="metric-card">
               <dt>
-                <Icon name="dashboard" className="metric-icon" />
+                <Icon name="clock" className="metric-icon" data-tone="time" />
                 Tiempo medio de respuesta
               </dt>
               <dd>{formatMetricTime(metrics.average_response_time_ms)}</dd>
             </div>
             <div className="metric-card">
               <dt>
-                <Icon name="close" className="metric-icon" />
+                <Icon name="close" className="metric-icon" data-tone="failed" />
                 Fallidas
               </dt>
               <dd>{metrics.failed_queries.toLocaleString("es-EC")}</dd>

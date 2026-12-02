@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -13,6 +13,15 @@ import { workspaceUrl, type WorkspaceRoute } from "@/lib/navigation";
 import type { Navigate } from "@/lib/use-workspace-navigation";
 import { ChatbotActivity, useChatbotActivity } from "./chatbot-activity";
 import { contrastTextColor } from "@/services/widget-settings";
+
+/** Case- and accent-insensitive form used to match chatbot names (UI-11). */
+function searchable(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim();
+}
 
 type ChatbotManagementProps = {
   chatbots: Chatbot[];
@@ -43,6 +52,13 @@ export function ChatbotManagement({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const showingList = !editingId && !isCreating;
+  const needle = searchable(query);
+  const visibleChatbots = needle
+    ? chatbots.filter((chatbot) => searchable(chatbot.name).includes(needle))
+    : chatbots;
   const publicOrigin = typeof window === "undefined" ? "" : window.location.origin;
   const activity = useChatbotActivity(
     chatbots,
@@ -50,6 +66,24 @@ export function ChatbotManagement({
     onApiError,
     !editingId && !isCreating,
   );
+
+  useEffect(() => {
+    if (!showingList) return;
+    // "/" jumps to the search box unless the user is already typing somewhere.
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "");
+      if (event.key !== "/" || typing || event.ctrlKey || event.metaKey || event.altKey)
+        return;
+      if (!searchInput.current) return;
+      event.preventDefault();
+      searchInput.current.focus();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showingList]);
 
   useEffect(() => {
     let active = true;
@@ -127,17 +161,75 @@ export function ChatbotManagement({
             <div>
               <h2>
                 Asistentes configurados{" "}
-                <span className="count-badge">{chatbots.length}</span>
+                <span className="count-badge">
+                  {needle
+                    ? `${visibleChatbots.length} de ${chatbots.length}`
+                    : chatbots.length}
+                </span>
               </h2>
               <p>Selecciona un chatbot para editarlo o probar su integración.</p>
             </div>
-            <Button
-              onClick={startCreate}
-              disabled={models === null || models.length === 0}
-            >
-              <Icon name="plus" />
-              Crear chatbot
-            </Button>
+            <div className="chatbot-toolbar">
+              {chatbots.length > 0 ? (
+                <div className="chatbot-search" role="search">
+                  <label htmlFor="chatbot-search" className="sr-only">
+                    Buscar chatbot por nombre
+                  </label>
+                  <Icon name="search" className="chatbot-search-icon" />
+                  <input
+                    ref={searchInput}
+                    id="chatbot-search"
+                    className="input"
+                    type="search"
+                    placeholder="Buscar por nombre"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={query}
+                    aria-describedby="chatbot-search-status"
+                    onChange={(event) => setQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape" && query) {
+                        event.preventDefault();
+                        setQuery("");
+                      }
+                    }}
+                  />
+                  {query ? (
+                    <button
+                      type="button"
+                      className="chatbot-search-clear"
+                      aria-label="Limpiar búsqueda"
+                      onClick={() => {
+                        setQuery("");
+                        searchInput.current?.focus();
+                      }}
+                    >
+                      <Icon name="close" />
+                    </button>
+                  ) : (
+                    <kbd className="chatbot-search-key" aria-hidden="true">
+                      /
+                    </kbd>
+                  )}
+                  <span
+                    id="chatbot-search-status"
+                    className="sr-only"
+                    aria-live="polite"
+                  >
+                    {needle
+                      ? `${visibleChatbots.length} de ${chatbots.length} chatbots coinciden`
+                      : ""}
+                  </span>
+                </div>
+              ) : null}
+              <Button
+                onClick={startCreate}
+                disabled={models === null || models.length === 0}
+              >
+                <Icon name="plus" />
+                Crear chatbot
+              </Button>
+            </div>
           </div>
         </>
       ) : null}
@@ -212,9 +304,26 @@ export function ChatbotManagement({
           }
         />
       ) : null}
-      {chatbots.length > 0 && !editingId && !isCreating ? (
+      {chatbots.length > 0 && showingList && visibleChatbots.length === 0 ? (
+        <EmptyState
+          title="Ningún chatbot coincide"
+          description={`No hay asistentes cuyo nombre contenga «${query.trim()}».`}
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setQuery("");
+                searchInput.current?.focus();
+              }}
+            >
+              Limpiar búsqueda
+            </Button>
+          }
+        />
+      ) : null}
+      {visibleChatbots.length > 0 && showingList ? (
         <ul className="chatbot-list">
-          {chatbots.map((chatbot) => {
+          {visibleChatbots.map((chatbot) => {
             const appearance = getWidgetSettings(chatbot.widget_settings);
             const metrics = activity.records?.[chatbot.id];
             return (
@@ -357,17 +466,20 @@ export function ChatbotManagement({
               </li>
             );
           })}
-          <li className="chatbot-create-card">
-            <button type="button" onClick={startCreate} disabled={!models?.length}>
-              <span className="create-card-symbol">
-                <Icon name="plus" />
-              </span>
-              <strong>Crear nuevo chatbot</strong>
-              <span>
-                Configura un asistente y conéctalo con tus fuentes de conocimiento.
-              </span>
-            </button>
-          </li>
+          {/* Not a search result: shown only on the full list. */}
+          {needle ? null : (
+            <li className="chatbot-create-card">
+              <button type="button" onClick={startCreate} disabled={!models?.length}>
+                <span className="create-card-symbol">
+                  <Icon name="plus" />
+                </span>
+                <strong>Crear nuevo chatbot</strong>
+                <span>
+                  Configura un asistente y conéctalo con tus fuentes de conocimiento.
+                </span>
+              </button>
+            </li>
+          )}
         </ul>
       ) : null}
     </section>

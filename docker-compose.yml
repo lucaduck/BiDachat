@@ -10,6 +10,7 @@ services:
           cpus: ${LITELLM_CPUS:-1}
           memory: ${LITELLM_MEMORY_LIMIT:-1g}
     environment:
+      VERTEX_ENABLED: ${VERTEX_ENABLED:-false}
       VERTEX_PROJECT: ${VERTEX_PROJECT:-}
       VERTEX_LOCATION: ${VERTEX_LOCATION:-}
       VERTEX_MODEL: ${VERTEX_MODEL:-}
@@ -112,6 +113,7 @@ services:
       WIDGET_IDENTITY_MASTER_KEY: ${WIDGET_IDENTITY_MASTER_KEY:-}
       OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-2048}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-600}
+      OLLAMA_EMBEDDING_KEEP_ALIVE: ${OLLAMA_EMBEDDING_KEEP_ALIVE:--1}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       VISION_PROVIDER: ${VISION_PROVIDER:-ollama}
       VISION_MODEL: ${VISION_MODEL:-}
@@ -119,6 +121,12 @@ services:
       WIDGET_ALLOWED_ORIGINS: ${WIDGET_ALLOWED_ORIGINS:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Configure JWT_SECRET_KEY}
+      JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-15}
+      JWT_REFRESH_TTL_MINUTES: ${JWT_REFRESH_TTL_MINUTES:-10080}
+      JWT_ISSUER: ${JWT_ISSUER:-bidachat-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-bidachat-admin}
     depends_on:
       litellm:
         condition: service_healthy
@@ -146,7 +154,7 @@ services:
       [
         "sh",
         "-c",
-        "python -m app.bootstrap && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'",
+        "python -m app.bootstrap && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
       ]
     volumes:
       - bidachat_document_storage:/app/storage/documents
@@ -185,6 +193,7 @@ services:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
     volumes:
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/nginx/trusted-proxies.development.conf:/etc/nginx/bidachat/trusted-proxies.conf:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/v1/health"]
       interval: 10s

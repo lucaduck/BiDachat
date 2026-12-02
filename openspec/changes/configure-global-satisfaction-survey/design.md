@@ -1,3 +1,5 @@
+> Base vigente desde el 30 de noviembre de 2026: [001_bidachat_schema.sql](../../../database/migrations/001_bidachat_schema.sql). Las ampliaciones descritas en este cambio están pendientes y deberán versionarse a partir de esa base al implementarse.
+
 ## Context
 
 Véase [proposal.md](proposal.md), la [especificación](specs/global-satisfaction-configuration/spec.md) y el esquema actual en [docs/database-design.md](../../../docs/database-design.md). Hoy `conversation_feedback` guarda una oferta y, como máximo, una respuesta por conversación; `chatbot_id` conserva métricas por bot, mientras `conversation_id` no tiene FK a la memoria que expira. El widget tiene un formulario fijo. El usuario decidió una configuración global, preguntas adicionales de opción única o texto libre y satisfacción general 1–5 obligatoria.
@@ -71,7 +73,7 @@ El servidor fija límites de contenido: hasta 10 preguntas adicionales, 10 opcio
 ## Migration Plan
 
 1. Actualizar `SRS.md` con RF y CA para edición, publicación, versionado, respuesta y lectura administrativa; ampliar [docs/database-design.md](../../../docs/database-design.md) con entidades, FKs, cardinalidades, restricciones y retención.
-2. Crear migración 008 aditiva para singleton, versiones, preguntas, opciones, FK `conversation_feedback.survey_version_id`, respuestas tipadas y triggers. Insertar versión 1 y backfill de todas las ofertas existentes antes del `NOT NULL`. Registrar 008 en inicialización y corredor versionado.
+2. Crear actualización del esquema de encuestas aditiva para singleton, versiones, preguntas, opciones, FK `conversation_feedback.survey_version_id`, respuestas tipadas y triggers. Insertar versión 1 y backfill de todas las ofertas existentes antes del `NOT NULL`. Registrar el cambio en inicialización y corredor versionado.
 3. Desplegar backend compatible primero: administración, lectura pública, oferta con versión y recepción validada. Después desplegar Configuración general, widget y resultados. La migración no borra ni reprocesa evaluaciones existentes.
 4. Verificar en PostgreSQL + pgvector claves, normalización, versión inmutable, importación histórica, integridad cruzada, concurrencia, redacción, cascada y reversión en base aislada. Probar widget externo y panel en ambos temas.
 5. Revertir primero aplicación/UI conservando tablas y datos si hay un defecto. La migración de bajada elimina únicamente objetos nuevos tras respaldo y decisión explícita; debe poder restaurar el contrato anterior sin perder `conversation_feedback` existente.

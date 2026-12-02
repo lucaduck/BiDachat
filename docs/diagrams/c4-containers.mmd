@@ -1,0 +1,73 @@
+---
+title: C4-2 · Contenedores de BIDACHAT
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    fontFamily: "Arial, sans-serif"
+    primaryTextColor: "#163247"
+    lineColor: "#526a7e"
+    clusterBkg: "#f8fbfd"
+    clusterBorder: "#0aa8c6"
+  flowchart:
+    curve: linear
+    nodeSpacing: 48
+    rankSpacing: 70
+---
+flowchart LR
+    researcher(["<b>Investigador</b><br/><small>Usuario autorizado</small>"])
+    visitor(["<b>Visitante</b><br/><small>Usuario del dashboard</small>"])
+    dashboard["<b>Dashboard BI-DATA</b><br/><small>Página anfitriona</small>"]
+    externalAi["<b>API externas de IA</b><br/><small>Gemini · OpenAI<br/>OpenRouter · Vertex AI</small>"]
+
+    subgraph system["BIDACHAT · Docker + Docker Compose"]
+        direction LR
+        nginx["<b>Nginx</b><br/><small>Reverse proxy</small>"]
+
+        subgraph clients["Clientes"]
+            direction TB
+            frontend["<b>Panel administrativo</b><br/><small>Next.js · React · TypeScript<br/>Tailwind CSS</small>"]
+            widget["<b>Widget conversacional</b><br/><small>JavaScript · Shadow DOM</small>"]
+        end
+
+        api["<b>API y servicios</b><br/><small>FastAPI · Python<br/>REST /api/v1</small>"]
+
+        subgraph data["Datos e inferencia controlados"]
+            direction TB
+            database[("<b>PostgreSQL 16 + pgvector</b><br/><small>Datos · métricas · embeddings</small>")]
+            files[("<b>Volumen documental privado</b><br/><small>Archivos originales</small>")]
+            ollama["<b>Ollama</b><br/><small>Modelos locales</small>"]
+            litellm["<b>LiteLLM</b><br/><small>Gateway privado opcional</small>"]
+        end
+    end
+
+    researcher -->|HTTPS mediante proxy TLS del host| nginx
+    visitor -->|Usa| dashboard
+    dashboard -->|Carga y ejecuta| widget
+    dashboard -->|Descarga el bundle| nginx
+    widget -->|Consultas y contexto visible<br/>HTTPS · REST| nginx
+    nginx -->|Páginas y script| frontend
+    nginx -->|/api/v1| api
+    frontend -->|Administración REST| api
+    api -->|SQL y búsqueda vectorial| database
+    api -->|Lee y guarda| files
+    api -->|HTTP local| ollama
+    api -.->|HTTP opcional| litellm
+    api -.->|HTTPS directo<br/>según configuración| externalAi
+    litellm -.->|HTTPS| externalAi
+
+    classDef person fill:#e7f6fa,stroke:#0aa8c6,color:#163247,stroke-width:2px;
+    classDef edge fill:#edf3f7,stroke:#526a7e,color:#163247,stroke-width:1.5px;
+    classDef client fill:#e7f6fa,stroke:#0aa8c6,color:#163247,stroke-width:1.5px;
+    classDef core fill:#0aa8c6,stroke:#087a99,color:#062a36,stroke-width:2px;
+    classDef store fill:#edf3f7,stroke:#526a7e,color:#163247,stroke-width:1.5px;
+    classDef local fill:#e9f7f1,stroke:#087356,color:#163247,stroke-width:1.5px;
+    classDef optional fill:#fff6e5,stroke:#865414,color:#163247,stroke-width:1.5px,stroke-dasharray:5 4;
+    class researcher,visitor person;
+    class dashboard,nginx edge;
+    class frontend,widget client;
+    class api core;
+    class database,files store;
+    class ollama local;
+    class litellm,externalAi optional;
+

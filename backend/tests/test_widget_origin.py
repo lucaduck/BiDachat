@@ -5,11 +5,12 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_database_session
+from app.api.dependencies import get_database
 from app.api.queries import _requests
 from app.core.config import Settings
 from app.main import create_app
 from app.services.conversation_service import ConversationService
+from tests.conversation_fakes import fake_database, streamed
 
 
 @pytest.mark.parametrize(
@@ -65,8 +66,8 @@ def test_origin_boundary_blocks_before_database_and_provider(monkeypatch):
             conversation_id=uuid4(),
         )
 
-    app.dependency_overrides[get_database_session] = session
-    monkeypatch.setattr(ConversationService, "ask", ask)
+    app.dependency_overrides[get_database] = fake_database(calls)
+    monkeypatch.setattr(ConversationService, "ask_stream", streamed(ask))
     url = f"/api/v1/chatbots/{uuid4()}/queries"
     with TestClient(app) as client:
         for headers in (

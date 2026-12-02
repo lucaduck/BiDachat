@@ -1,11 +1,6 @@
 # Base de datos
 
-Las migraciones de `migrations/` definen el esquema vigente. [El diseño de datos](../docs/database-design.md) explica entidades, relaciones y decisiones históricas; para comprobar una instalación, contrasta las migraciones aplicadas con la base real.
-
-- `migrations/`: cambios SQL numerados de creación y reversión del esquema.
-- `tests/`: comprobaciones de integridad ejecutadas dentro de PostgreSQL y revertidas al finalizar.
-
-Los volúmenes nuevos ejecutan las migraciones durante la inicialización. Para un volumen existente, `docker/postgres/migrate-database.sh` reconoce el esquema heredado, registra las migraciones aplicadas y ejecuta únicamente las pendientes en orden. Se detiene ante un estado parcial para evitar completar automáticamente una base ambigua. Realiza un respaldo verificado antes de desplegar una migración.
+La [migración única de BIDACHAT](migrations/001_bidachat_schema.sql) contiene el esquema completo de PostgreSQL y pgvector. El mismo archivo crea una base nueva o completa una instalación anterior en una transacción. La [prueba de integridad](tests/verify_initial_schema.sql) verifica el esquema con registros temporales. El [diseño de datos](../docs/database-design.md) explica las entidades y sus relaciones.
 
 ## Ejecución local con Docker
 
@@ -18,7 +13,7 @@ docker compose up -d database
 docker compose ps
 ```
 
-La primera creación del volumen ejecuta, en orden, las migraciones `001` a `007` mediante `docker/postgres/init-database.sh`. `psql` recibe la dimensión desde `EMBEDDING_DIMENSIONS` después de validar que sea un entero positivo. Cambiarla después de crear el volumen no modifica una columna existente: requiere una migración y regenerar embeddings.
+Con un volumen vacío, el [script de inicialización](../docker/postgres/init-database.sh) valida la dimensión de los embeddings y aplica la migración.
 
 El ejemplo local usa `vector(768)` y configura Ollama con `embeddinggemma:300m` para los embeddings. El proveedor y modelo de embeddings se eligen en `.env` de forma independiente del modelo de respuesta. Cambiar la dimensión requiere una migración compatible; cambiar el modelo exige regenerar los embeddings.
 
@@ -35,7 +30,7 @@ Para detener la base sin borrar datos:
 docker compose stop database
 ```
 
-El archivo `001_initial_schema.down.sql` documenta la reversión destructiva para una base de desarrollo vacía. No debe aplicarse sobre datos que deban conservarse sin respaldo y autorización explícita.
+Para desmontar el esquema en una base desechable, el mismo SQL admite el parámetro explícito de psql `--set revert_bidachat_schema=true`. Esta operación elimina las tablas y sus datos. Para recuperar una instalación con datos se utiliza un respaldo verificado.
 
 Esta configuración es local. Las credenciales permanecen en `.env`, excluido por Git; `.env.example` solo documenta variables. FastAPI es el único cliente de la base desde la aplicación; frontend y widget usan la API.
 
@@ -47,17 +42,9 @@ Esta configuración es local. Las credenciales permanecen en `.env`, excluido po
 - El volumen `bidachat_postgres_data` conserva los datos al detener o recrear el contenedor. `docker compose down` conserva el volumen; añadir `-v` lo eliminaría y no es una operación normal de apagado.
 - Los scripts de inicialización solo se ejecutan en un volumen vacío. Editar el SQL no actualiza una base existente automáticamente.
 
-Para aplicar la creación manualmente sobre un esquema vacío:
-
-```powershell
-docker compose exec -T database sh /docker-entrypoint-initdb.d/01-init-database.sh
-```
-
-La migración de reversión se comprobó en la base local sin filas, seguida inmediatamente de la creación. Las migraciones posteriores deberán añadirse como nuevos cambios SQL; no se borrará el volumen para actualizar una base con datos.
-
 ## Migraciones posteriores
 
-No se editan migraciones ya aplicadas. Cada cambio de esquema añade una pareja numerada, por ejemplo `002_description.up.sql` y, cuando sea viable, `002_description.down.sql`. Antes de aplicarla se realiza un respaldo y se prueba en una copia de desarrollo. La migración debe ejecutarse en orden, con `ON_ERROR_STOP`, y registrar cualquier operación no reversible.
+Antes de actualizar una instalación con datos, verifica un respaldo y prueba la actualización en una copia. Los cambios de esquema futuros se versionarán a partir de esta base.
 
 En producción, `docker/deploy-production.sh` ejecuta el corredor después de iniciar PostgreSQL y antes de reemplazar el backend:
 
@@ -66,13 +53,13 @@ docker compose -f docker-compose.production.yml exec -T database sh -s \
   < docker/postgres/migrate-database.sh
 ```
 
-La tabla técnica `schema_migrations` registra el nombre y momento de aplicación. En el primer uso sobre una instalación anterior, el corredor contrasta tablas, columnas e índices esperados antes de registrar cada migración heredada. Si detecta solo una parte de una migración, termina con error y exige inspección; no borra datos ni ejecuta migraciones de reversión.
+Una base nueva registra una sola versión, `001_bidachat_schema`, en `schema_migrations`. En bases anteriores se conservan las entradas históricas. El SQL comprueba los objetos existentes y se detiene si detecta una actualización incompleta. Las instalaciones que todavía usen sesiones opacas requieren un nuevo inicio de sesión al pasar a JWT. Las sesiones JWT existentes se conservan al adoptar o repetir la migración.
 
-Para aplicar manualmente una migración adicional durante desarrollo:
+En una base local existente, ejecuta una vez el mismo [script de actualización](../docker/postgres/migrate-database.sh) para aplicar la migración consolidada:
 
 ```powershell
-Get-Content database/migrations/002_description.up.sql -Raw |
-  docker compose exec -T database sh -c 'psql --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"'
+Get-Content docker/postgres/migrate-database.sh -Raw |
+  docker compose exec -T database sh -s
 ```
 
 Después, ejecutar la comprobación de integridad y las pruebas del backend. No se usa `docker compose down -v` como mecanismo de migración: elimina datos.

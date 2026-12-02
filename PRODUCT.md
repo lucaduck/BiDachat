@@ -26,7 +26,7 @@ El objetivo actual es la versión completa descrita en SRS.md.
 - Mantener Next.js, TypeScript, Tailwind CSS, FastAPI, PostgreSQL + pgvector,
   widget JavaScript y Docker Compose. Reutilizar servicios existentes.
 - `widget/example` es una página independiente para pruebas; no se incorpora al panel administrativo.
-- La configuración de orígenes y credenciales solo se consulta mientras no haya una operación de edición aprobada.
+- Las credenciales solo se consultan en el panel. Los orígenes externos del widget se gestionan desde Configuración (RF-50, aprobado el 2026-12-02); los fijados en el servidor no se editan desde el panel.
 
 ## Fuentes de verdad
 

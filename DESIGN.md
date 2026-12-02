@@ -374,7 +374,7 @@ En Apariencia, las propuestas de colores e iconos usan grupos de radio con nombr
 
 Panel `content-panel` como agrupación general, con borde y sin sombra. Tarjetas de chatbot apilan identidad, texto y acciones; los nombres permiten envolver. El grupo de métricas del resumen conserva separadores internos y números tabulares. Los contadores de actividad del listado son cuatro tarjetas independientes con el radio `workspace-brand`; sus cifras también son tabulares. La tarjeta de creación usa borde discontinuo `link`, altura mínima de 300 px y un botón que abre la creación; su hover usa `subtle`. El área vacía ofrece título, explicación y acción disponible, con relleno de 48 px 24 px y borde discontinuo.
 
-La tarjeta de acceso usa `login-card` y la sombra local registrada en Elevation & Depth. La tarjeta y `login-identity` comparten el color `canvas` del tema. El logo oscuro transparente usa `/brand/logo-bidachat-white.png`; el claro usa `/brand/logo-bidachat-light.png` con mezcla multiplicativa para integrar su fondo blanco en el lienzo. Ambos tienen un máximo de 480 px y se reducen a 280 px a 760 px. El título usa `clamp(28px, 2.5vw, 36px)` e interlineado 1.2; campos y envío tienen altura mínima de 48 px con sus variantes locales del frontmatter. Conservan etiquetas, foco, error y carga compartidos; el control de tema está disponible antes de autenticarse y la contraseña puede mostrarse u ocultarse.
+La tarjeta de acceso usa `login-card` y la sombra local registrada en Elevation & Depth. La tarjeta y `login-identity` comparten el color `canvas` del tema. En ambos temas usa `/brand/login-logo-dark.png`, copia de `docs/brand/logotipo-autenticacion-blanco.png`, con sus proporciones y colores originales. Tiene un máximo de 480 px y se reduce a 280 px a 760 px. El título usa `clamp(28px, 2.5vw, 36px)` e interlineado 1.2; campos y envío tienen altura mínima de 48 px con sus variantes locales del frontmatter. Conservan etiquetas, foco, error y carga compartidos; el control de tema está disponible antes de autenticarse y la contraseña puede mostrarse u ocultarse.
 
 ### Panel signature and circuit branding
 
@@ -393,6 +393,12 @@ Volumen por periodo, tiempo medio de respuesta en milisegundos y distribución d
 Barras, línea y puntos usan `link`; los ejes usan `muted` y la cuadrícula `border`. Los SVG tienen nombre accesible y remiten a una tabla desplegable con caption, encabezados y valores tabulares, alojada en un contenedor con desplazamiento interior. La distribución de resultados combina color semántico, nombre de estado y cantidad.
 
 ### Alerts / loading
+
+La carga inicial de chatbots, resumen, métricas, documentos y configuración usa `SkeletonState`, con formas
+decorativas ocultas a lectores de pantalla y un único texto `role="status"`.
+Reutiliza los tokens `border` y `surface-muted` en ambos temas; su pulso suave se
+desactiva con movimiento reducido. Los botones y el widget conservan sus
+indicadores de operación. Los skeletons desaparecen al recibir datos o errores.
 
 Avisos informativos, éxito, advertencia y error usan las parejas semánticas y texto explícito. Error anuncia `role="alert"`; los demás avisos y carga usan `role="status"`. El spinner gira en 0.8 s lineal; `prefers-reduced-motion: reduce` elimina las animaciones, transiciones y desplazamiento suave de la interfaz administrativa.
 

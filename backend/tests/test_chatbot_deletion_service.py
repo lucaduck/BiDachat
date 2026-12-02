@@ -1,5 +1,6 @@
 import asyncio
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -8,7 +9,7 @@ from sqlalchemy import func, select
 
 from app.core.config import Settings
 from app.database.session import Database
-from app.models import Chatbot, Document, LlmModel, Query, User
+from app.models import Chatbot, ChatbotDocument, Document, LlmModel, Query, User
 from app.services.chatbot_deletion_service import ChatbotDeletionService
 from app.services.document_service import (
     ChatbotDocumentNotFoundError,
@@ -48,6 +49,7 @@ async def _exercise_chatbot_deletion(settings: Settings, storage_path: Path) -> 
             session.add_all(
                 [
                     User(
+                        full_name="QA account",
                         id=user_id,
                         email=f"deletion-{user_id}@bidachat.test",
                         password_hash="integration-hash",
@@ -137,6 +139,152 @@ async def _exercise_chatbot_deletion(settings: Settings, storage_path: Path) -> 
                 await session.delete(model)
             await session.commit()
         stored_file.unlink(missing_ok=True)
+        storage_path.rmdir() if storage_path.exists() else None
+        await database.dispose()
+
+
+@pytest.mark.integration
+def test_chatbot_deletion_keeps_documents_shared_with_other_chatbots(tmp_path: Path):
+    settings = Settings(document_storage_path=tmp_path)
+    if settings.database_url is None:
+        pytest.skip("DATABASE_URL is not configured")
+
+    loop_factory = asyncio.SelectorEventLoop if sys.platform == "win32" else None
+    with asyncio.Runner(loop_factory=loop_factory) as runner:
+        runner.run(_exercise_shared_document_deletion(settings, tmp_path))
+
+
+async def _exercise_shared_document_deletion(
+    settings: Settings, storage_path: Path
+) -> None:
+    database = Database.from_settings(settings)
+    deletion_service = ChatbotDeletionService(settings)
+    user_id = uuid4()
+    model_id = uuid4()
+    origin_id, first_successor_id, second_successor_id = uuid4(), uuid4(), uuid4()
+    shared_id, private_id, foreign_id = uuid4(), uuid4(), uuid4()
+    files = {
+        document_id: storage_path / f"{document_id}.txt"
+        for document_id in (shared_id, private_id, foreign_id)
+    }
+    base_time = datetime(2026, 1, 1, tzinfo=UTC)
+
+    try:
+        storage_path.mkdir(parents=True, exist_ok=True)
+        for stored_file in files.values():
+            stored_file.write_bytes(b"private document")
+        async with database.session() as session:
+            session.add_all(
+                [
+                    User(
+                        full_name="QA account",
+                        id=user_id,
+                        email=f"shared-deletion-{user_id}@bidachat.test",
+                        password_hash="integration-hash",
+                    ),
+                    LlmModel(
+                        id=model_id,
+                        provider="test-provider",
+                        model=f"shared-deletion-model-{model_id}",
+                    ),
+                ]
+            )
+            await session.flush()
+            # The second successor is created later, so the earliest remaining
+            # chatbot must inherit the shared document.
+            for offset, chatbot_id in enumerate(
+                (origin_id, first_successor_id, second_successor_id)
+            ):
+                session.add(
+                    Chatbot(
+                        id=chatbot_id,
+                        created_by=user_id,
+                        configured_llm_model_id=model_id,
+                        name=f"Chatbot {offset}",
+                        created_at=base_time + timedelta(minutes=offset),
+                    )
+                )
+            await session.flush()
+            for document_id, owner_id in (
+                (shared_id, origin_id),
+                (private_id, origin_id),
+                (foreign_id, first_successor_id),
+            ):
+                session.add(
+                    Document(
+                        id=document_id,
+                        chatbot_id=owner_id,
+                        original_filename=f"{document_id}.txt",
+                        storage_key=f"documents/{document_id}.txt",
+                        media_type="text/plain",
+                        size_bytes=16,
+                    )
+                )
+            await session.flush()
+            session.add_all(
+                ChatbotDocument(chatbot_id=chatbot_id, document_id=document_id)
+                for chatbot_id, document_id in (
+                    (origin_id, shared_id),
+                    (second_successor_id, shared_id),
+                    (first_successor_id, shared_id),
+                    (origin_id, private_id),
+                    (origin_id, foreign_id),
+                    (first_successor_id, foreign_id),
+                )
+            )
+            await session.commit()
+
+        async with database.session() as session:
+            deletion = await deletion_service.delete_chatbot(session, origin_id)
+            await session.commit()
+        assert deletion.storage_keys == (f"documents/{private_id}.txt",)
+        deletion_service.clean_private_files(deletion)
+        assert not files[private_id].exists()
+        assert files[shared_id].exists()
+        assert files[foreign_id].exists()
+
+        async with database.session() as session:
+            assert await session.get(Document, private_id) is None
+            shared = await session.get(Document, shared_id)
+            assert shared is not None
+            assert shared.chatbot_id == first_successor_id
+            foreign = await session.get(Document, foreign_id)
+            assert foreign is not None
+            assert foreign.chatbot_id == first_successor_id
+            assert (
+                await session.scalar(
+                    select(func.count()).where(ChatbotDocument.chatbot_id == origin_id)
+                )
+                == 0
+            )
+            service = DocumentService(settings)
+            first_documents = await service.list_documents(
+                session, chatbot_id=first_successor_id
+            )
+            second_documents = await service.list_documents(
+                session, chatbot_id=second_successor_id
+            )
+            assert {document.id for document in first_documents} == {
+                shared_id,
+                foreign_id,
+            }
+            assert {document.id for document in second_documents} == {shared_id}
+    finally:
+        async with database.session() as session:
+            for chatbot_id in (origin_id, first_successor_id, second_successor_id):
+                chatbot = await session.get(Chatbot, chatbot_id)
+                if chatbot is not None:
+                    await session.delete(chatbot)
+            await session.flush()
+            user = await session.get(User, user_id)
+            if user is not None:
+                await session.delete(user)
+            model = await session.get(LlmModel, model_id)
+            if model is not None:
+                await session.delete(model)
+            await session.commit()
+        for stored_file in files.values():
+            stored_file.unlink(missing_ok=True)
         storage_path.rmdir() if storage_path.exists() else None
         await database.dispose()
 
