@@ -10,6 +10,8 @@ Cada diagrama tiene dos archivos: la fuente `.mmd` (Mermaid), que es la que se e
 | `rag-document-processing` | Cómo se procesa una fuente para el RAG      |
 | `database-erd`            | Tablas y relaciones de la base de datos     |
 | `pipeline-cicd`           | Integración y despliegue con GitHub Actions |
+| `query-sequence`          | Recorrido de una consulta desde el widget   |
+| `authentication-sequence` | Acceso, renovación y cierre de sesión       |
 
 ## Regenerar las imágenes
 

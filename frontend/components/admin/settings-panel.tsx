@@ -89,9 +89,7 @@ export function SettingsPanel({
   const settings = selected ? getWidgetSettings(selected.widget_settings) : null;
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const snippet =
-    selected && settings && origin
-      ? integrationScript(origin, selected.id, settings, selected.name)
-      : "";
+    selected && settings && origin ? integrationScript(origin, selected.id) : "";
   const previewParameters =
     selected && settings
       ? new URLSearchParams({
@@ -266,8 +264,8 @@ export function SettingsPanel({
               </Alert>
             ) : null}
             <p className="field-hint">
-              Si cambias la apariencia del chatbot, reemplaza el script en los
-              dashboards integrados.
+              Pégalo una sola vez: los cambios de nombre y apariencia se aplican solos
+              al recargar el dashboard.
             </p>
             <p className="field-hint">
               El widget lee el texto visible de <code>main</code> al enviar cada

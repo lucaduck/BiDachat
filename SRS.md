@@ -219,6 +219,7 @@ los datos persistentes y el backend permanecen en infraestructura propia.
 | **RF-33** | La página de prueba del chatbot deberá enviar en cada consulta únicamente el contexto visible del tablero de demostración, usando el mismo mecanismo del widget integrado y excluyendo navegación, introducción y conversación. |
 | **RF-34** | El widget deberá permitir iniciar una nueva conversación y reiniciarla después de un periodo configurable de inactividad, conservando el aislamiento entre chatbot y origen. |
 | **RF-35** | El widget podrá recibir una identidad anónima firmada por el servidor del sitio anfitrión. Cuando se utilice, el backend deberá verificar su vigencia y vincular la memoria únicamente a esa identidad, chatbot y origen; una credencial inválida no podrá recuperar memoria ni usar un modo anónimo de respaldo. |
+| **RF-51** | El código de integración del widget deberá incluir solo el identificador del chatbot y la región de contexto; al cargar, el widget obtendrá de la API el nombre, el color, el icono y el mensaje de bienvenida vigentes, de modo que los cambios de apariencia hechos en el panel se apliquen sin volver a pegar el código en el dashboard. Aprobado el 2026-12-08. |
 | **RF-36** | El sistema deberá ejecutar periódicamente la eliminación de conversaciones vencidas y sus mensajes, sin eliminar consultas ni métricas históricas. |
 
 ---
@@ -490,7 +491,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 4. El dashboard carga el chatbot.
 5. El chatbot se comunica con BIDACHAT mediante la API.
 
-**Requisitos relacionados:** `RF-10`, `RF-23`, `RNF-01`, `RNF-02`.
+**Requisitos relacionados:** `RF-10`, `RF-23`, `RF-51`, `RNF-01`, `RNF-02`.
 
 ### Criterios de aceptación
 
@@ -498,6 +499,7 @@ Los siguientes casos de uso agrupan los requisitos funcionales en flujos compren
 - **CA-UC05-02:** Cuando el chatbot está integrado correctamente, entonces el usuario puede abrirlo y realizar consultas desde el dashboard.
 - **CA-UC05-03:** El widget o cliente integrado deberá comunicarse con el backend mediante la API y no directamente con la base de datos, el RAG o el proveedor del LLM.
 - **CA-UC05-04:** La configuración interna del chatbot podrá cambiar sin requerir modificaciones en el código del dashboard.
+- **CA-UC05-05 (RF-51):** Cuando el investigador cambia el nombre, el color, el icono o el saludo de un chatbot ya integrado, el widget muestra la nueva apariencia al recargar el dashboard sin cambiar su código. La configuración pública solo se entrega a orígenes autorizados y no incluye instrucciones, modelo ni fuentes.
 
 ## UC-06 — Realizar una consulta conversacional
 
@@ -693,6 +695,7 @@ Además:
 6. **Perfil técnico:** aprobado el 2026-12-01. Las cuentas del panel tienen perfil administrador o técnico; solo el administrador gestiona cuentas (RF-40 a RF-42, RF-45, RS-15, UC-09). Las cuentas existentes pasan a administrador.
 7. **Datos y vigencia de las cuentas:** aprobado el 2026-12-01. Nombre, fecha de registro editable (hoy por defecto) y fecha de finalización opcional que bloquea el acceso al vencer (RF-48, RF-49, UI-09). La fecha de finalización es el último día de acceso, en UTC.
 8. **Orígenes del widget editables:** aprobado el 2026-12-02. Lista global (válida para todos los chatbots), gestionada solo por administradores; los orígenes de `WIDGET_ALLOWED_ORIGINS` siguen siendo fijos (RF-50, RS-10).
+9. **Apariencia del widget desde el panel:** aprobado el 2026-12-08. El código de integración se pega una sola vez; el widget pide su apariencia a la API pública con la misma validación de origen y límite de uso de las consultas. Los atributos `data-*` explícitos siguen teniendo prioridad para no romper integraciones existentes (RF-51).
 
 ---
 

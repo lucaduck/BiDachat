@@ -65,6 +65,8 @@ jobs:
           POSTGRES_DB: bidachat
           POSTGRES_USER: bidachat
           POSTGRES_PASSWORD: ci_placeholder
+          JWT_SECRET_KEY: ci_placeholder
+          VERTEX_CREDENTIALS_FILE: /dev/null
           EMBEDDING_DIMENSIONS: "768"
           IMAGE_TAG: ${{ steps.revision.outputs.value }}
           OLLAMA_CPU_LIMIT: "1"
@@ -81,6 +83,7 @@ jobs:
           docker compose -f docker-compose.production.yml config --quiet
           docker compose -f docker-compose.production.yml -f docker-compose.gpu.yml config --quiet
           docker compose -f docker-compose.production.yml --profile ai-gateway config --quiet
+          docker compose -f docker-compose.production.yml -f docker-compose.vertex.yml --profile vertex config --quiet
 
       - name: Sign in to GitHub Container Registry
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.5.0
@@ -164,7 +167,7 @@ jobs:
         run: |
           set -euo pipefail
           tar -czf - \
-            docker-compose.production.yml docker-compose.gpu.yml \
+            docker-compose.production.yml docker-compose.gpu.yml docker-compose.vertex.yml \
             docker/deploy-production.sh docker/backup-production.sh \
             docker/verify-production-backup.sh docker/nginx/default.conf \
             docker/nginx/trusted-proxies.production.conf \

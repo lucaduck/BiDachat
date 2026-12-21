@@ -22,6 +22,12 @@ class WidgetSettings(BaseModel):
     )
 
 
+class PublicWidgetSettingsResponse(WidgetSettings):
+    """Appearance the embedded widget loads at start-up (RF-51)."""
+
+    title: str
+
+
 class ChatbotCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)

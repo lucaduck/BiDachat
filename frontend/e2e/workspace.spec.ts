@@ -455,11 +455,32 @@ test("technician uses the panel without the accounts module", async ({ page }) =
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resumen operativo");
 });
 
-test("expired session returns to the same editor after login", async ({ page }) => {
+test("opening the app without a session shows no expiry notice", async ({ page }) => {
   await page.route("**/api/v1/auth/refresh", (route) => route.fulfill({ status: 401 }));
+  await page.goto("/");
+  await expect(page.getByLabel("Correo institucional")).toBeVisible();
+  await expect(page.getByText("Tu sesión terminó.", { exact: false })).toHaveCount(0);
+});
+
+test("expired session returns to the same editor after login", async ({ page }) => {
+  let isAlive = true;
+  // The client renews 10 s before expiry, so this session renews every 3 s.
+  await page.route("**/api/v1/auth/refresh", (route) =>
+    isAlive
+      ? route.fulfill({
+          json: {
+            access_token: "short-lived-fixture",
+            token_type: "bearer",
+            expires_at: new Date(Date.now() + 13_000).toISOString(),
+            role: "administrator",
+          },
+        })
+      : route.fulfill({ status: 401 }),
+  );
   await page.goto(edit(ids[1], 2));
+  await expect(page.getByLabel("Mensaje de bienvenida")).toBeVisible();
+  isAlive = false;
   await expect(page.getByText("Tu sesión terminó.", { exact: false })).toBeVisible();
-  await page.unroute("**/api/v1/auth/refresh");
   await page.getByLabel("Correo institucional").fill("qa@example.test");
   await page.getByLabel("Contraseña", { exact: true }).fill("fixture-password");
   await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();

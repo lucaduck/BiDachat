@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { integrationScript, type WidgetSettings } from "@/services/widget-settings";
+import { appearanceScript, type WidgetSettings } from "@/services/widget-settings";
 export function WidgetPreview({
   name,
   settings,
@@ -23,7 +23,7 @@ export function WidgetPreview({
   }, []);
   const origin =
     typeof window === "undefined" ? "http://localhost:3000" : window.location.origin;
-  const script = integrationScript(
+  const script = appearanceScript(
     origin,
     "00000000-0000-4000-8000-000000000000",
     appearance.settings,

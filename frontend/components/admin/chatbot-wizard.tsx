@@ -111,9 +111,7 @@ export function ChatbotWizard({
   }, [dirty, onDirtyChange]);
   const origin =
     typeof window === "undefined" ? "http://localhost:3000" : window.location.origin;
-  const script = savedId
-    ? integrationScript(origin, savedId, settings, draft.name)
-    : "";
+  const script = savedId ? integrationScript(origin, savedId) : "";
   const previewParams = new URLSearchParams({
     chatbot_id: savedId,
     color: settings.primaryColor,

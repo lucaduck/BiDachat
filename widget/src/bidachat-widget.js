@@ -1,6 +1,7 @@
-(function () {
+(async function () {
   "use strict";
 
+  // Read before any await: currentScript is only set while the script runs synchronously.
   const script = document.currentScript;
   const chatbotId = script?.dataset.chatbotId;
   if (!chatbotId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chatbotId)) {
@@ -9,11 +10,15 @@
   }
   const fontUrl = new URL("/fonts/inter-variable.woff2", script.src).href;
   const apiBase = script.dataset.apiBase || new URL("/api/v1", script.src).href;
-  const accent = /^#[0-9a-f]{6}$/i.test(script.dataset.primaryColor || "")
-    ? script.dataset.primaryColor : "#14a8ce";
-  const title = (script.dataset.title || "BIDACHAT").slice(0, 200);
-  const welcome = (script.dataset.welcomeMessage || "¿En qué puedo ayudarte?").slice(0, 300);
-  const icon = ["bot", "chat", "chart", "book", "sparkles", "headset"].includes(script.dataset.icon) ? script.dataset.icon : "bot";
+  // RF-51: the embed code only carries the id; appearance comes from the panel.
+  // Explicit data-* attributes still win, so existing embeds and previews keep working.
+  const { title: dataTitle, primaryColor, icon: dataIcon, welcomeMessage } = script.dataset;
+  const remote = dataTitle && primaryColor && dataIcon && welcomeMessage ? {} : await loadAppearance();
+  const ICONS = ["bot", "chat", "chart", "book", "sparkles", "headset"];
+  const accent = [primaryColor, remote.primary_color].find((value) => /^#[0-9a-f]{6}$/i.test(value || "")) || "#14a8ce";
+  const title = String(dataTitle || remote.title || "BIDACHAT").slice(0, 200);
+  const welcome = String(welcomeMessage || remote.welcome_message || "¿En qué puedo ayudarte?").slice(0, 300);
+  const icon = [dataIcon, remote.icon].find((value) => ICONS.includes(value)) || "bot";
   const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
   const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
   const MAX_PAGE_CONTEXT_CHARACTERS = 6000;
@@ -245,8 +250,9 @@
     surveyForm.hidden = true;
     surveyForm.reset();
     form.hidden = false;
-    conversationId = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null;
-    writeStoredValue(conversationStorageKey, conversationId);
+    // The backend issues conversation ids; an id it never issued reads as an expired one.
+    conversationId = null;
+    writeStoredValue(conversationStorageKey, null);
     messages.replaceChildren();
     addMessage(welcome, "assistant");
     if (!preserveDraft) {
@@ -298,6 +304,17 @@
 
   // RF-46: the answer arrives as Server-Sent Events (start, delta, done, error).
   // A backend without streaming answers with plain JSON, which is still accepted.
+  async function loadAppearance() {
+    try {
+      const response = await fetch(`${apiBase.replace(/\/$/, "")}/chatbots/${chatbotId}/widget-settings`, { cache: "no-store" });
+      if (response.ok) return await response.json();
+      console.warn(`BIDACHAT: no se pudo cargar la apariencia del chatbot (HTTP ${response.status}).`);
+    } catch {
+      console.warn("BIDACHAT: no se pudo cargar la apariencia del chatbot.");
+    }
+    return {};
+  }
+
   async function sendQuery(payload, signal, onDelta) {
     const response = await fetch(`${apiBase.replace(/\/$/, "")}/chatbots/${chatbotId}/queries`, {
       method: "POST",
@@ -350,20 +367,14 @@
   }
 
   function readConversationId() {
-    try {
-      const existing = window.sessionStorage.getItem(conversationStorageKey);
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(existing || "")) return existing;
-      const created = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null;
-      if (created) window.sessionStorage.setItem(conversationStorageKey, created);
-      return created;
-    } catch {
-      return typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null;
-    }
+    const existing = readStoredValue(conversationStorageKey);
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(existing || "") ? existing : null;
   }
 
   function storeConversationId(id) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || "")) return false;
-    const changed = id !== conversationId;
+    // Only a replaced server id means the old conversation expired; the first id is not a change.
+    const changed = conversationId !== null && id !== conversationId;
     conversationId = id;
     try {
       window.sessionStorage.setItem(conversationStorageKey, id);

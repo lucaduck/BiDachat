@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -26,12 +27,18 @@ async function install(page: import("@playwright/test").Page, identity = false) 
 
 test("new conversation and inactivity create separate memory", async ({ page }) => {
   await install(page);
-  const requests: string[] = [];
+  const requests: (string | null)[] = [];
+  const issued: string[] = [];
+  // Like the backend: keep a known id, issue a new one otherwise.
   await page.route("**/queries", async (route) => {
     const data = route.request().postDataJSON();
     requests.push(data.conversation_id);
+    const conversationId = issued.includes(data.conversation_id)
+      ? data.conversation_id
+      : randomUUID();
+    issued.push(conversationId);
     await route.fulfill({
-      json: { answer: "Respuesta", conversation_id: data.conversation_id },
+      json: { answer: "Respuesta", conversation_id: conversationId },
     });
   });
   await page.goto(`${origin}/`);
@@ -42,10 +49,15 @@ test("new conversation and inactivity create separate memory", async ({ page }) 
     await expect(page.locator("bidachat-widget .feedback")).toHaveCount(0);
   };
   await ask();
+  await ask();
+  // The follow-up reuses the issued id and nothing claims the conversation expired.
+  expect(requests[0]).toBeNull();
+  expect(requests[1]).toBe(issued[0]);
+  await expect(page.locator("bidachat-widget")).not.toContainText("venció");
   await page.locator("bidachat-widget .new-conversation").click();
   await expect(page.locator("bidachat-widget .message-user")).toHaveCount(0);
   await ask();
-  expect(requests[1]).not.toBe(requests[0]);
+  expect(requests[2]).toBeNull();
   await page.evaluate(
     ({ bot, origin }) => {
       sessionStorage.setItem(
@@ -58,7 +70,7 @@ test("new conversation and inactivity create separate memory", async ({ page }) 
   await page.reload();
   await page.locator("bidachat-widget .launcher").click();
   await ask();
-  expect(requests[2]).not.toBe(requests[1]);
+  expect(requests[3]).toBeNull();
 });
 
 test("signed identity change clears the widget and suppresses an in-flight answer", async ({

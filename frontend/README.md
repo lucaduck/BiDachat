@@ -40,10 +40,10 @@ con el chatbot seleccionado; `/widget-example.html` conserva el ejemplo local.
 El asistente de creación sigue cinco pasos: información general, apariencia,
 comportamiento e IA, conocimiento y publicación. Guarda el chatbot y su
 personalización al pasar de comportamiento a conocimiento. La vista previa
-muestra el color, icono y saludo guardados; el script de publicación conserva
-estos ajustes en atributos `data-*` para el widget embebido. Si cambias la
-apariencia después de integrar el chatbot, reemplaza el script en cada dashboard
-para que el widget muestre la nueva configuración.
+muestra el color, icono y saludo guardados. El script de publicación solo lleva el
+identificador del chatbot y la región de contexto: se pega una vez y el widget
+pide su nombre y apariencia a la API al cargar, así que los cambios del panel se
+ven al recargar el dashboard (RF-51).
 En **Apariencia** hay ocho colores sugeridos además del selector personalizado,
 y seis iconos: Robot, Conversación, Análisis, Conocimiento, Asistente IA y Soporte.
 La selección actualiza la vista visual y se conserva al guardar el chatbot (RF-28).

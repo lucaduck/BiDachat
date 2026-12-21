@@ -62,3 +62,12 @@ docs/qa/frontend/appearance/
 docs/qa/frontend/login/
 docs/qa/frontend/panel-branding/
 docs/qa/frontend/metrics/*.png
+
+# Personal learning notes (thesis audit)
+auditoria/
+
+# Local thesis evaluation evidence
+/info_adicional/
+
+# Technical manual (thesis deliverable, kept local)
+/manual_tecnico/

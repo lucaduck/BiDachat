@@ -89,7 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.add_middleware(
         WidgetCORSMiddleware,
         origin_allowed=widget_origins.allows,
-        allow_methods=["POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type"],
     )
     application.include_router(router, prefix="/api/v1")
