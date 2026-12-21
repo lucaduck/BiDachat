@@ -23,7 +23,8 @@ flowchart TB
 
         subgraph services["Servicios de aplicación"]
             direction LR
-            auth["<b>Autenticación y cuentas</b><br/><small>JWT · refresh rotativo<br/>cuentas administrativas · bloqueo</small>"]
+            auth["<b>Autenticación y cuentas</b><br/><small>JWT · refresh rotativo<br/>perfiles · vigencia · bloqueo</small>"]
+            origins["<b>Orígenes del widget</b><br/><small>Lista del panel · caché<br/>CORS dinámico</small>"]
             chatbots["<b>Gestión de chatbots</b><br/><small>Configuración · modelos<br/>apariencia · asociaciones</small>"]
             documents["<b>Documentos</b><br/><small>Validación · extracción<br/>procesamiento</small>"]
             conversation["<b>Orquestación conversacional</b><br/><small>Identidad del widget · pregunta<br/>imagen · contexto · respuesta</small>"]
@@ -40,12 +41,14 @@ flowchart TB
         end
 
         routes --> auth
+        routes --> origins
         routes --> chatbots
         routes --> documents
         routes --> conversation
         routes --> metrics
 
         auth --> persistence
+        origins --> persistence
         chatbots --> persistence
         documents --> persistence
         documents --> rag

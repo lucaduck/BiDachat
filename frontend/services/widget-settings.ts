@@ -44,7 +44,14 @@ export function isWidgetIcon(value: unknown): value is WidgetSettings["icon"] {
   );
 }
 
-export function integrationScript(
+/** Embed code pasted once in a dashboard; the widget loads its appearance from the API (RF-51). */
+export function integrationScript(origin: string, chatbotId: string) {
+  const script = new URL("/bidachat-widget.js", origin).href;
+  return `<script src="${script}" data-chatbot-id="${chatbotId}" data-context-selector="main"></script>`;
+}
+
+/** Script with the appearance inlined, for previews that cannot call the API. */
+export function appearanceScript(
   origin: string,
   chatbotId: string,
   settings: WidgetSettings,

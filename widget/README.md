@@ -3,8 +3,20 @@
 Cliente JavaScript embebible e independiente del framework del dashboard. Compílalo con `npm run build` dentro de `widget/`; el archivo resultante queda en `dist/bidachat-widget.js`.
 
 ```html
-<script src="https://TU-DOMINIO/bidachat-widget.js" data-chatbot-id="UUID-DEL-CHATBOT"></script>
+<script
+  src="https://TU-DOMINIO/bidachat-widget.js"
+  data-chatbot-id="UUID-DEL-CHATBOT"
+  data-context-selector="main"
+></script>
 ```
+
+Este código se pega una sola vez (RF-51). Al cargar, el widget pide a
+`GET /api/v1/chatbots/{chatbot_id}/widget-settings` el nombre, color, icono y
+saludo guardados en el panel, con la misma validación de origen que las
+consultas; un cambio de apariencia se ve al recargar el dashboard. Si la
+petición falla, el widget usa la apariencia predeterminada y sigue funcionando.
+Los navegadores no envían `Origin` en un `GET` al mismo origen, así que en una
+página servida por el propio BIDACHAT conviene usar los atributos `data-*`.
 
 El identificador es público y no es una credencial. El widget usa Shadow DOM
 para aislar sus estilos, admite preguntas y una captura opcional PNG/JPEG/WebP
@@ -67,9 +79,11 @@ agrupadas por documento y página, por ejemplo «[1, 2] ventas.pdf, p. 3» (RF-4
 Solo se muestran citas que corresponden a fragmentos realmente recuperados. El
 formato de los eventos está en [Rutas de la API](../docs/api-routes.md).
 
-La apariencia usa `data-primary-color` (color hexadecimal) y `data-icon`.
-Los iconos admitidos son `bot`, `chat`, `chart`, `book`, `sparkles` y `headset`.
-El editor genera estos atributos a partir de la selección guardada.
+Los atributos `data-title`, `data-primary-color` (color hexadecimal), `data-icon`
+y `data-welcome-message` siguen siendo opcionales y tienen prioridad sobre la API;
+si están los cuatro, el widget no la consulta. Así siguen funcionando los scripts
+copiados antes de RF-51 y la vista de apariencia del editor. Los iconos admitidos
+son `bot`, `chat`, `chart`, `book`, `sparkles` y `headset`.
 
 ## Memoria e identidad del sitio
 

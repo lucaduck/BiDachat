@@ -24,12 +24,17 @@ erDiagram
     conversations ||--o{ conversation_messages : "recuerda"
     queries |o--o{ conversation_messages : "produce"
     chatbots ||--o{ conversation_feedback : "evaluado en"
+    users |o--o{ widget_origins : "autoriza"
 
     users {
         uuid id PK
         text email UK
+        text full_name
         text password_hash
+        text role
         boolean is_active
+        date registered_on
+        date access_ends_on
         uuid created_by FK
     }
     auth_sessions {
@@ -100,6 +105,8 @@ erDiagram
         text question
         text status
         bigint response_time_ms
+        bigint first_token_ms
+        bigint retrieval_ms
     }
     conversation_feedback {
         uuid id PK
@@ -108,4 +115,11 @@ erDiagram
         smallint satisfaction_score
         text resolution
         smallint clarity_score
+    }
+    widget_origins {
+        uuid id PK
+        text origin UK
+        text note
+        uuid created_by FK
+        timestamptz created_at
     }

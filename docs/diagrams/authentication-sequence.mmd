@@ -1,0 +1,39 @@
+---
+title: "Sesión del panel: acceso, renovación y cierre (RF-01 a RF-03, RS-15)"
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    fontFamily: "Arial, sans-serif"
+    primaryColor: "#e7f6fa"
+    primaryBorderColor: "#0aa8c6"
+    primaryTextColor: "#163247"
+    lineColor: "#526a7e"
+    actorBkg: "#e7f6fa"
+    actorBorder: "#0aa8c6"
+    noteBkgColor: "#fff6e5"
+    noteBorderColor: "#865414"
+    activationBkgColor: "#edf3f7"
+  sequence:
+    mirrorActors: false
+    showSequenceNumbers: true
+---
+sequenceDiagram
+    participant P as Panel Next.js
+    participant A as API FastAPI
+    participant D as PostgreSQL
+
+    P->>A: POST /auth/login (correo, contraseña)
+    A->>D: Comprueba bloqueo por intentos (login_attempts)
+    A->>D: Verifica hash, cuenta activa y fecha de finalización
+    A->>D: Crea auth_sessions con hash del refresh y family_id
+    A-->>P: JWT de acceso (15 min, solo en memoria)<br/>+ cookie HttpOnly con el refresh token
+    P->>A: Rutas administrativas con Authorization: Bearer
+    A->>D: Lee perfil y vigencia en cada petición
+    Note over P,A: Antes de caducar el JWT
+    P->>A: POST /auth/refresh (cookie)
+    A->>D: Revoca el token usado y crea su reemplazo<br/>(replaced_by_id)
+    A-->>P: JWT nuevo + cookie rotada
+    Note over A,D: Si llega un refresh ya reemplazado,<br/>se revoca toda la familia de sesión
+    P->>A: POST /auth/logout
+    A->>D: Revoca la familia y borra la cookie

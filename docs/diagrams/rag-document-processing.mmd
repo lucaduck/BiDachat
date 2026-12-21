@@ -11,7 +11,7 @@ config:
     curve: linear
 ---
 flowchart LR
-    upload([Investigador sube<br/>una fuente]) --> validate{¿Tipo y tamaño<br/>permitidos?}
+    upload([Administrador o técnico<br/>sube una fuente]) --> validate{¿Tipo y tamaño<br/>permitidos?}
     validate -- No --> rejected([Rechazada<br/>sin guardar])
     validate -- Sí --> stored[Archivo en volumen privado<br/>documento en estado pending]
     stored --> processing[Estado processing]

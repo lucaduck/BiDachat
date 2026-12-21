@@ -134,16 +134,7 @@ export function ChatbotManagement({
 
   async function copyScript(chatbotId: string) {
     try {
-      await navigator.clipboard.writeText(
-        integrationScript(
-          publicOrigin,
-          chatbotId,
-          getWidgetSettings(
-            chatbots.find((item) => item.id === chatbotId)?.widget_settings,
-          ),
-          chatbots.find((item) => item.id === chatbotId)?.name,
-        ),
-      );
+      await navigator.clipboard.writeText(integrationScript(publicOrigin, chatbotId));
       setCopiedId(chatbotId);
     } catch {
       setError(
@@ -372,19 +363,14 @@ export function ChatbotManagement({
                         Script de integración
                       </label>
                       <small>
-                        Tras editar la apariencia, reemplaza este script en los
-                        dashboards integrados.
+                        Pégalo una sola vez: los cambios de nombre y apariencia se
+                        aplican solos al recargar el dashboard.
                       </small>
                       <textarea
                         id={`snippet-${chatbot.id}`}
                         readOnly
                         rows={3}
-                        value={integrationScript(
-                          publicOrigin,
-                          chatbot.id,
-                          getWidgetSettings(chatbot.widget_settings),
-                          chatbot.name,
-                        )}
+                        value={integrationScript(publicOrigin, chatbot.id)}
                         onFocus={(event) => event.currentTarget.select()}
                       />
                       <button

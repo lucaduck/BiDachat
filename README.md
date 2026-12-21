@@ -24,7 +24,7 @@ excluido de Git.
 docker compose config --quiet
 docker compose up -d database ollama
 docker compose exec ollama ollama pull embeddinggemma:300m
-docker compose exec ollama ollama pull qwen3:1.7b
+docker compose exec ollama ollama pull qwen3-vl:2b-instruct
 docker compose up -d --build
 docker compose ps
 ```
@@ -54,7 +54,7 @@ panel, y **administrador**, que además gestiona las cuentas en el módulo
 finalización opcional que bloquea el acceso al vencer. Consulta la
 [guía de autenticación](docs/authentication.md) antes de desplegar o rotar secretos.
 
-El modelo inicial `qwen3:1.7b` responde consultas de texto. Las **imágenes como fuentes de conocimiento** requieren configurar `VISION_PROVIDER` y un modelo visual compatible en `VISION_MODEL` (Ollama, Gemini, OpenAI, OpenRouter o Vertex); la imagen adjunta en una conversación también requiere que el modelo de respuesta seleccionado admita visión. Consulta [Ollama local](docs/ai-providers.md) antes de probar esos casos.
+El modelo inicial `qwen3-vl:2b-instruct` responde consultas de texto. Las **imágenes como fuentes de conocimiento** requieren configurar `VISION_PROVIDER` y un modelo visual compatible en `VISION_MODEL` (Ollama, Gemini, OpenAI, OpenRouter o Vertex); la imagen adjunta en una conversación también requiere que el modelo de respuesta seleccionado admita visión. Consulta [Ollama local](docs/ai-providers.md) antes de probar esos casos.
 
 El widget conserva memoria textual anónima por chatbot y origen durante la sesión del navegador. El backend limita la ventana mediante `CONVERSATION_TTL_HOURS`, `CONVERSATION_MAX_TURNS` y `CONVERSATION_MAX_CHARS`; no guarda las imágenes como memoria. La limpieza de conversaciones vencidas se ejecuta al iniciar el backend y cada `CONVERSATION_CLEANUP_INTERVAL_MINUTES` (60 minutos por defecto). Conserva las consultas y métricas. La misma tarea elimina comentarios de satisfacción después de 90 días, manteniendo ofertas y puntuaciones. También puede ejecutarse manualmente:
 

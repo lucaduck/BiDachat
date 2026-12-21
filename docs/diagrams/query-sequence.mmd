@@ -1,0 +1,43 @@
+---
+title: Consulta desde el widget (RF-18 a RF-23, RF-46, RF-47)
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    fontFamily: "Arial, sans-serif"
+    primaryColor: "#e7f6fa"
+    primaryBorderColor: "#0aa8c6"
+    primaryTextColor: "#163247"
+    lineColor: "#526a7e"
+    actorBkg: "#e7f6fa"
+    actorBorder: "#0aa8c6"
+    noteBkgColor: "#fff6e5"
+    noteBorderColor: "#865414"
+    activationBkgColor: "#edf3f7"
+  sequence:
+    mirrorActors: false
+    showSequenceNumbers: true
+---
+sequenceDiagram
+    participant W as Widget
+    participant N as Nginx
+    participant A as API FastAPI
+    participant C as Servicio conversacional
+    participant E as Ollama (embeddings)
+    participant D as PostgreSQL + pgvector
+    participant L as Modelo del chatbot
+
+    W->>N: POST /api/v1/chatbots/{chatbot_id}/queries<br/>pregunta, imagen opcional, page_context
+    N->>A: Reenvía con el encabezado Origin
+    A->>A: Valida origen autorizado, límite de solicitudes y esquema
+    A->>C: Consulta del chatbot
+    C->>D: Registra la consulta "processing" y lee la configuración
+    C->>D: Lee la memoria reciente de la conversación
+    C->>E: Embedding de la pregunta (embeddinggemma, 768)
+    C->>D: Top-K por distancia coseno, solo fuentes<br/>asociadas a este chatbot y en estado "ready"
+    Note over C,D: retrieval_ms mide el embedding más la búsqueda
+    C->>L: Instrucciones + contexto citado [n] + pregunta (+ imagen)
+    L-->>C: Respuesta por fragmentos
+    C-->>W: SSE start, delta…, done con sources
+    Note over C,W: first_token_ms se mide en el primer delta
+    C->>D: Guarda respuesta, estado y tiempos (métricas)

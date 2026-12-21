@@ -67,7 +67,8 @@ export function SessionProvider({ children }: Readonly<{ children: ReactNode }>)
         applySession(session);
         return session.access_token;
       } catch {
-        clearSession(true);
+        // Without a token nothing was open here, so there is no expiry to announce.
+        clearSession(tokenRef.current !== null);
         return null;
       }
     };
