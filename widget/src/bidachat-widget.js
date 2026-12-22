@@ -14,6 +14,9 @@
   // Explicit data-* attributes still win, so existing embeds and previews keep working.
   const { title: dataTitle, primaryColor, icon: dataIcon, welcomeMessage } = script.dataset;
   const remote = dataTitle && primaryColor && dataIcon && welcomeMessage ? {} : await loadAppearance();
+  // The preview can unmount while the settings request is pending.
+  const mountInParent = script.dataset.mountInParent === "true";
+  if (mountInParent && !script.isConnected) return;
   const ICONS = ["bot", "chat", "chart", "book", "sparkles", "headset"];
   const accent = [primaryColor, remote.primary_color].find((value) => /^#[0-9a-f]{6}$/i.test(value || "")) || "#14a8ce";
   const title = String(dataTitle || remote.title || "BIDACHAT").slice(0, 200);
@@ -825,6 +828,7 @@
   resetIfIdle();
   recordActivity();
   if (visualPreview) { panel.hidden=false; launcher.hidden=true; for (const control of form.elements) control.disabled=true; fileInput.disabled=true; newConversationButton.disabled=true; finishButton.hidden=true; shadow.querySelector(".hint").textContent="Vista de apariencia · La conversación se prueba en Publicación."; }
-  if (document.body) document.body.appendChild(host);
+  if (mountInParent) script.after(host);
+  else if (document.body) document.body.appendChild(host);
   else document.addEventListener("DOMContentLoaded", () => document.body.appendChild(host), { once: true });
 })();
