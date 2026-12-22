@@ -27,14 +27,13 @@ function ChatbotPreview() {
   });
 
   useEffect(() => {
-    if (!validId) return;
-    const previousWidgets = new Set(document.querySelectorAll("bidachat-widget"));
-    let mountedWidget: Element | undefined;
-    let disposed = false;
+    const mount = container.current;
+    if (!validId || !mount) return;
     const script = document.createElement("script");
     script.src = "/bidachat-widget.js";
     script.dataset.apiBase = `${window.location.origin}/api/v1`;
     script.dataset.chatbotId = chatbotId;
+    script.dataset.mountInParent = "true";
     script.dataset.contextSelector = "#preview-dashboard";
     script.dataset.theme =
       localStorage.getItem("bidachat-theme") === "dark" ? "dark" : "light";
@@ -44,17 +43,10 @@ function ChatbotPreview() {
     if (welcome && welcome.length <= 300) script.dataset.welcomeMessage = welcome;
     if (title && title.length <= 200) script.dataset.title = title;
     script.onerror = () => setLoadError(true);
-    script.onload = () => {
-      mountedWidget = Array.from(document.querySelectorAll("bidachat-widget")).find(
-        (widget) => !previousWidgets.has(widget),
-      );
-      if (disposed) mountedWidget?.remove();
-    };
-    container.current?.appendChild(script);
+    mount.appendChild(script);
     return () => {
-      disposed = true;
-      script.remove();
-      mountedWidget?.remove();
+      script.onerror = null;
+      mount.replaceChildren();
     };
   }, [chatbotId, color, icon, title, welcome, validId]);
 

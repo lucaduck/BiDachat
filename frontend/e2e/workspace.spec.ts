@@ -1,9 +1,11 @@
 import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 // @ts-expect-error JavaScript fixture shared with the baseline capture.
 import { prepare, ids, bots, viewPaths } from "./fixtures.mjs";
+type WidgetQuery = { conversation_id: string | null; page_context?: string };
 const edit = (id = ids[0], step = 0) => `/chatbots/${id}?step=${step}`;
 test.beforeEach(async ({ page }) => {
   await prepare(page);
@@ -12,7 +14,8 @@ test("external host sends only current selected visible page context", async ({
   page,
   baseURL,
 }) => {
-  const requests: Array<Record<string, string>> = [];
+  const requests: WidgetQuery[] = [];
+  const issuedId = randomUUID();
   const widgetSource = readFileSync(
     resolve(process.cwd(), "../widget/src/bidachat-widget.js"),
     "utf8",
@@ -45,7 +48,7 @@ test("external host sends only current selected visible page context", async ({
       body: JSON.stringify({
         answer: "Respuesta",
         id: "66666666-6666-4666-8666-666666666666",
-        conversation_id: payload.conversation_id,
+        conversation_id: payload.conversation_id ?? issuedId,
         completed_at: "2026-10-01T12:00:01Z",
         response_time_ms: 10,
       }),
@@ -54,7 +57,7 @@ test("external host sends only current selected visible page context", async ({
   await page.route("http://127.0.0.1:4173/", (route) =>
     route.fulfill({
       status: 200,
-      contentType: "text/html",
+      contentType: "text/html; charset=utf-8",
       body: `<!doctype html><html><body><main id="dashboard"><h1>Panel externo</h1><p id="metric">Ventas 42</p><p hidden>Dato oculto</p><p data-bidachat-ignore>Dato excluido</p><form><label>Clave privada<input value="secreto"></label></form><button>Acción privada</button></main><script src="${baseURL}/bidachat-widget.js" data-chatbot-id="${ids[0]}" data-context-selector="#dashboard"></script></body></html>`,
     }),
   );
@@ -65,9 +68,7 @@ test("external host sends only current selected visible page context", async ({
   await expect.poll(() => requests.length).toBe(1);
   expect(requests[0].page_context).toContain("Ventas 42");
   expect(requests[0].page_context).not.toMatch(/oculto|excluido|privada|secreto/i);
-  expect(requests[0].conversation_id).toMatch(
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-  );
+  expect(requests[0].conversation_id).toBeNull();
   await page.locator("#metric").evaluate((element) => {
     element.textContent = "Ventas 57";
   });
@@ -76,14 +77,15 @@ test("external host sends only current selected visible page context", async ({
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[1].page_context).toContain("Ventas 57");
   expect(requests[1].page_context).not.toContain("Ventas 42");
-  expect(requests[1].conversation_id).toBe(requests[0].conversation_id);
+  expect(requests[1].conversation_id).toBe(issuedId);
   await page.locator("#metric").evaluate((element) => {
     element.textContent = "Valor " + "7".repeat(7000);
   });
   await page.locator("bidachat-widget .question").fill("¿Límite?");
   await page.locator("bidachat-widget .send").click();
   await expect.poll(() => requests.length).toBe(3);
-  expect(requests[2].page_context.length).toBe(6000);
+  expect(requests[2].page_context).toHaveLength(6000);
+  expect(requests[2].conversation_id).toBe(issuedId);
   await page.locator("bidachat-widget").evaluate(() => {
     document.querySelector<HTMLScriptElement>(
       "script[data-context-selector]",
@@ -93,21 +95,24 @@ test("external host sends only current selected visible page context", async ({
   await page.locator("bidachat-widget .send").click();
   await expect.poll(() => requests.length).toBe(4);
   expect(requests[3].page_context).toBeUndefined();
-  expect(requests[3].conversation_id).toBe(requests[0].conversation_id);
+  expect(requests[3].conversation_id).toBe(issuedId);
 });
 
 test("preview sends only its dashboard context and keeps its conversation", async ({
   page,
 }) => {
-  const requests: Array<Record<string, string>> = [];
+  const requests: WidgetQuery[] = [];
+  const issuedId = randomUUID();
+  const otherConversationId = randomUUID();
   await page.route("**/queries", async (route) => {
     const payload = route.request().postDataJSON();
     requests.push(payload);
+    const newId = route.request().url().includes(ids[0]) ? issuedId : otherConversationId;
     await route.fulfill({
       json: {
         answer: "Respuesta del tablero",
         id: "66666666-6666-4666-8666-666666666666",
-        conversation_id: payload.conversation_id,
+        conversation_id: payload.conversation_id ?? newId,
         completed_at: "2026-10-01T12:00:01Z",
         response_time_ms: 12,
       },
@@ -118,6 +123,7 @@ test("preview sends only its dashboard context and keeps its conversation", asyn
   await page.getByRole("textbox", { name: "Pregunta" }).fill("¿Qué rendimiento hay?");
   await page.getByRole("button", { name: "Enviar consulta" }).click();
   await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0].conversation_id).toBeNull();
   expect(requests[0].page_context).toContain("Rendimiento operativo");
   expect(requests[0].page_context).toContain("89,4 %");
   expect(requests[0].page_context).not.toContain("Prueba de integración");
@@ -133,21 +139,21 @@ test("preview sends only its dashboard context and keeps its conversation", asyn
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[1].page_context).toContain("91,7 %");
   expect(requests[1].page_context).not.toContain("89,4 %");
-  expect(requests[1].conversation_id).toBe(requests[0].conversation_id);
+  expect(requests[1].conversation_id).toBe(issuedId);
 
   await page.reload();
   await page.getByRole("button", { name: "Abrir asistente BIDACHAT" }).click();
   await page.getByRole("textbox", { name: "Pregunta" }).fill("¿Recuerdas el turno?");
   await page.getByRole("button", { name: "Enviar consulta" }).click();
   await expect.poll(() => requests.length).toBe(3);
-  expect(requests[2].conversation_id).toBe(requests[0].conversation_id);
+  expect(requests[2].conversation_id).toBe(issuedId);
 
   await page.goto(`/preview?chatbot_id=${ids[1]}`);
   await page.getByRole("button", { name: "Abrir asistente BIDACHAT" }).click();
   await page.getByRole("textbox", { name: "Pregunta" }).fill("Nueva conversación");
   await page.getByRole("button", { name: "Enviar consulta" }).click();
   await expect.poll(() => requests.length).toBe(4);
-  expect(requests[3].conversation_id).not.toBe(requests[0].conversation_id);
+  expect(requests[3].conversation_id).toBeNull();
 });
 test("navigation, history, deep link, refresh, editor close and preview return", async ({
   page,
@@ -270,9 +276,14 @@ test("create, personalize, save and reopen", async ({ page }) => {
   ).toBeVisible();
   await expect(page).toHaveURL(/\/chatbots\/55555555/);
   await page.getByRole("button", { name: "Siguiente paso" }).click();
-  await expect(page.getByLabel("Script de integración")).toHaveValue(/Hola desde QA/);
+  const createdId = new URL(page.url()).pathname.split("/").at(-1)!;
+  const snippet = page.getByLabel("Script de integración");
+  await expect(snippet).toHaveValue(new RegExp(`data-chatbot-id="${createdId}"`));
+  await expect(snippet).not.toHaveValue(/data-welcome-message/);
   await page.getByRole("button", { name: "Finalizar" }).click();
   await expect(page.getByRole("heading", { name: "Asistente QA" })).toBeVisible();
+  await page.goto(edit(createdId, 2));
+  await expect(page.getByLabel("Mensaje de bienvenida")).toHaveValue("Hola desde QA");
 });
 test("provider filters models and changing it requires a new model", async ({
   page,
